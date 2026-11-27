@@ -1,7 +1,7 @@
 //! The screen hooks' way to the views: the `craftorio_ui` mod screen (the top of the stack) and the attachments of
 //! the game screen that is open. The handlers run after the lock is let go.
 
-use crate::client::{CLIENT, Client, MOD_ID, Opened, Source, deliver, narrate, send};
+use crate::client::{Background, CLIENT, Client, MOD_ID, Opened, Source, deliver, narrate, send};
 use crate::state::Input;
 use crate::view::{Place, View};
 use crate::wire::ToServer;
@@ -72,7 +72,12 @@ pub fn render_foreground(host: &dyn ClientHost, draw: &mut dyn DrawContext, scre
 fn draw_screen(host: &dyn ClientHost, draw: &mut dyn DrawContext, top: &mut Opened, mouse: [f32; 2]) {
     let [w, h] = draw.size();
     // vanilla's shade behind a screen over the world (`Screen.renderTransparentBackground`)
-    draw.fill_gradient([0.0, 0.0, w, h], 0xC010_1010, 0xD010_1010);
+    let (upper, lower) = match top.background {
+        Background::Shade => (0xC010_1010, 0xD010_1010),
+        // vanilla's `DeathScreen.render`
+        Background::Death => (0x6050_0000, 0xA080_3030),
+    };
+    draw.fill_gradient([0.0, 0.0, w, h], upper, lower);
     let r = top.view.place(host, draw, [0.0, 0.0, w, h], Place::CENTER);
     if let Some(title) = &top.title {
         let y = if r[1] >= 30.0 { r[1] - 16.0 } else { 15.0 };

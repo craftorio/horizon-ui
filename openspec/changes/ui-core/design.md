@@ -331,3 +331,22 @@ Changes to the plan from these answers:
   the client's screens and the server's tokens are one set for all mods.
 - **The dark shade** behind our screen is `fill_gradient` with vanilla's colours (`0xC0101010` to `0xD0101010`),
   as `Screen.renderTransparentBackground`.
+
+## What the first users added (group 3, 2026-11-28)
+
+- **Named screens** (`Screen::name`, `client::set_on`, `client::is_open`, `client::close_named`): a mod changes or
+  closes its own screen later (Knockout's K.O. screen takes the time and the rescue from each payload). A named
+  screen that is open does not open again.
+- **The death screen's shade** (`Background::Death`, vanilla's `0x60500000` to `0xA0803030`) and **big labels**
+  (`Kind::Label { scale }`, drawn with a scaled pose through `gui_paint`), for the K.O. screen.
+- **A bar's colour can change** (`Change::Color`): the K.O. screen's bar is red for the time left and green for a
+  rescue.
+- **A menu's widgets go with it on the client too.** A body was opened twice in one click (the interaction comes
+  for both hands), and the client still had the first attachment, whose token the server had dropped with its
+  menu: "Take all" did nothing. Now the server sends `Close` for each attachment of a menu that closes, and a new
+  server attachment on the same screen takes the place of an old one.
+- **Two native mods share one copy of `craftorio_ui` also with a Cargo path dependency** (Knockout has
+  `craftorio_ui = { package = "craftorio-ui", path = "../horizon-ui" }` for its own checks, as for JEA): the game
+  loads `libcraftorio_ui.dylib` once (checked with `vmmap`).
+- `tree.rs` is split (`tree_check.rs`: the JSON form and the checks), and `client.rs` (`inbox.rs`: the server's
+  messages), for the limit of 400 lines.

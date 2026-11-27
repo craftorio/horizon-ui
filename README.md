@@ -3,7 +3,7 @@
 Craftorio UI (working name, id `craftorio_ui`) is a shared UI library for the Craftorio mods on
 [Horizon](https://playhorizon.dev) (Minecraft Java Edition 26.3 in Rust).
 
-**Status: the core works (2026-11-28); the first users (Knockout) come next.** The plan is the OpenSpec change
+**Status: the core works, and Knockout uses it (2026-11-28): the body screen, the K.O. screen, the HUD.** The plan is the OpenSpec change
 `openspec/changes/ui-core/`. `/craftorio_ui demo` (and `demo chest`, `demo pause`, `demo body`) shows every part, for
 operators.
 
@@ -13,8 +13,9 @@ List `craftorio_ui = "^0.1"` in `[dependencies]` of `horizon-mod.toml`, and call
 
 - on the server: `server::open`, `server::attach`, `server::set`, `server::close`, `server::hud`,
   `server::hud_remove` (the player's events come to a handler, checked);
-- on the client: `client::open`, `client::back`, `client::close`, `client::attach`, `client::detach`,
-  `client::send_chat`, `client::hud`;
+- on the client: `client::open` (a `Screen`, which can have a name and the death screen's shade), `client::set_on`,
+  `client::close_named`, `client::back`, `client::close`, `client::attach`, `client::detach`, `client::send_chat`,
+  `client::hud`;
 - for a container screen of the mod's own menu type: `menu::MenuLayout`.
 
 A screen is a tree of `Node`s (`tree`), built in Rust or read from JSON. A WebAssembly mod runs `/craftorio_ui`.

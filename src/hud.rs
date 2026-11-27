@@ -62,6 +62,7 @@ impl Hud {
                     text,
                     color,
                     shadow: true,
+                    scale: 1.0,
                 })
             })
             .collect();

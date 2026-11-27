@@ -5,16 +5,16 @@ in Rust, our fork `craftorio/horizon`). A native mod with `side = "both"`: in th
 client. Other native mods use it through `[dependencies]` in their `horizon-mod.toml`. WebAssembly server mods use
 its command.
 
-**Status: the core works; the first users (Knockout) come next.** The plan is the OpenSpec change
+**Status: the core works, and Knockout uses it.** The plan is the OpenSpec change
 `openspec/changes/ui-core/`. The research is `../horizon-work/ui-research.md`.
 
 ## Layout
 
-- Without the game, tested in `src/tests/`: `tree.rs` (a screen as data, its JSON form, its checks), `event.rs`
+- Without the game, tested in `src/tests/`: `tree.rs` (a screen as data), `tree_check.rs` (its JSON form, its checks), `event.rs`
   (events, changes, the server's checks), `layout.rs`, `state.rs` and `scroll.rs` (focus, scroll, drags, input).
 - The client: `draw.rs` (each widget from the game's sprites), `fields.rs` (Horizon's text fields), `text.rs` (labels
   in the player's language), `view.rs` (a tree on the screen, `Place`), `client.rs` (the API, the stack, the work
-  done in `client_tick_post`), `route.rs` (the screen hooks), `hud.rs`, `menu.rs` (container screens of a mod's
+  done in `client_tick_post`), `inbox.rs` (the server's messages), `route.rs` (the screen hooks), `hud.rs`, `menu.rs` (container screens of a mod's
   menu type).
 - Both sides: `wire.rs`. The server: `server.rs` (the API, tokens, checks), `command.rs` (`/craftorio_ui`).
 - `demo.rs`, `demo_body.rs`: `/craftorio_ui demo`. `lib.rs`: the hooks only.

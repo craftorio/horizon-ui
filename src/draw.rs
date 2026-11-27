@@ -5,7 +5,8 @@ use crate::layout::{BAR_H, LINE_H};
 use crate::state::{State, Tag};
 use crate::text::{Lang, resolve};
 use crate::tree::{Kind, Label, Node, Style};
-use mod_api::{ClientHost, DrawContext, Identifier, Text};
+use mod_api::client::hud_layout::PoseOp;
+use mod_api::{ClientHost, DrawContext, GuiDraw, Identifier, Text};
 
 pub const WHITE: u32 = 0xFFFF_FFFF;
 /// Vanilla's label colours: on a button, on a dark screen, on a light panel, and grey.
@@ -79,13 +80,18 @@ pub fn widget(draw: &mut dyn DrawContext, host: &dyn ClientHost, node: &Node, r:
     let active = node.active;
     match &node.kind {
         Kind::Panel { .. } => panel(draw, r),
-        Kind::Label { text, color, shadow } => {
-            draw.text(
-                &resolve(lang, text),
-                [r[0], r[1]],
-                if active { *color } else { GREY_TEXT },
-                *shadow,
-            );
+        Kind::Label {
+            text,
+            color,
+            shadow,
+            scale,
+        } => {
+            let color = if active { *color } else { GREY_TEXT };
+            if *scale == 1.0 {
+                draw.text(&resolve(lang, text), [r[0], r[1]], color, *shadow);
+            } else {
+                big_text(draw, &resolve(lang, text), [r[0], r[1]], color, *shadow, *scale);
+            }
         }
         Kind::Button {
             label,
@@ -156,6 +162,22 @@ pub fn widget(draw: &mut dyn DrawContext, host: &dyn ClientHost, node: &Node, r:
         }
         _ => {}
     }
+}
+
+/// A line of text `scale` times as big, as the death screen's title (`GuiDraw` with a scaled pose).
+pub fn big_text(draw: &mut dyn DrawContext, text: &str, at: [f32; 2], color: u32, shadow: bool, scale: f32) {
+    let ops = [
+        GuiDraw::Push(vec![PoseOp::Translate(at[0], at[1]), PoseOp::Scale(scale, scale)]),
+        GuiDraw::Text {
+            text: Text::literal(text),
+            x: 0,
+            y: 0,
+            color,
+            shadow,
+        },
+        GuiDraw::Pop,
+    ];
+    let _ = draw.gui_paint(&ops);
 }
 
 /// A boss bar: its background, and its progress over the first `value` of it.

@@ -57,6 +57,7 @@ pub fn tree(name: &str) -> Node {
             text,
             color: crate::draw::PANEL_TEXT,
             shadow: false,
+            scale: 1.0,
         })
         .id(id)
     };

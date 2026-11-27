@@ -18,6 +18,7 @@ pub mod draw;
 pub mod event;
 mod fields;
 pub mod hud;
+mod inbox;
 pub mod layout;
 pub mod menu;
 mod route;
@@ -28,6 +29,7 @@ pub mod state;
 mod tests;
 pub mod text;
 pub mod tree;
+pub mod tree_check;
 pub mod view;
 pub mod wire;
 
@@ -57,7 +59,7 @@ fn from_server(packet: wire::Packet, cx: &mut dyn IPayloadContext) -> Result<(),
         }
     };
     let host = cx.client_host().map_err(|e| format!("{e:?}"))?;
-    client::received(&*host, message);
+    inbox::received(&*host, message);
     Ok(())
 }
 
@@ -83,8 +85,8 @@ impl Hooks for Mod {
         command::run(host, event)
     }
 
-    fn menu_closed(&self, _host: &mut dyn ServerHost, event: &mut MenuClosedEvent) {
-        server::menu_closed(event.uuid, event.window);
+    fn menu_closed(&self, host: &mut dyn ServerHost, event: &mut MenuClosedEvent) {
+        server::menu_closed(host, event.uuid, event.window);
     }
 
     fn player_logged_out(&self, _host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {

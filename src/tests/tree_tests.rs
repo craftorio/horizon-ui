@@ -122,6 +122,7 @@ fn changes_apply() {
             text: Label::text("a"),
             color: 0,
             shadow: false,
+            scale: 1.0,
         })
         .id("l"),
         Node::new(Kind::Progress {

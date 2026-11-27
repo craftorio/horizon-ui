@@ -102,6 +102,7 @@ pub fn tree() -> Node {
             text: key("nothing"),
             color: 0xFFFF_FF55,
             shadow: true,
+            scale: 1.0,
         })
         .id("status"),
         Node::new(Kind::Progress {

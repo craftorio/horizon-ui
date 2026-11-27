@@ -10,6 +10,7 @@ fn tree() -> Node {
                 text: Label::text(&format!("{i}")),
                 color: 0,
                 shadow: false,
+                scale: 1.0,
             })
         })
         .collect();

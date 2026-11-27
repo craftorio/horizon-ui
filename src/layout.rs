@@ -67,7 +67,7 @@ fn content(node: &Node, m: &dyn Measure) -> [f32; 2] {
             [w + 2.0 * padding, h + 2.0 * padding]
         }
         Kind::Spacer => [0.0, 0.0],
-        Kind::Label { text, .. } => [m.width(text), LINE_H],
+        Kind::Label { text, scale, .. } => [m.width(text) * scale, LINE_H * scale],
         Kind::Button { label, .. } => [(m.width(label) + 20.0).max(40.0), BUTTON_H],
         Kind::Checkbox { label, .. } => [BUTTON_H + 4.0 + m.width(label), BUTTON_H],
         Kind::Slider { .. } => [SLIDER_W, BUTTON_H],

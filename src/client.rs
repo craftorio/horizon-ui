@@ -5,7 +5,7 @@ use crate::event::{Change, Event};
 use crate::hud::{Hud, Huds};
 use crate::tree::{Label, Node};
 use crate::view::{Place, View};
-use crate::wire::{self, Target, ToClient, ToServer};
+use crate::wire::{self, Target, ToServer};
 use mod_api::{ClientHost, Narration, PayloadBytes, Text};
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -23,6 +23,20 @@ pub struct Screen {
     pub title: Option<Label>,
     pub root: Node,
     pub handler: Option<Handler>,
+    /// A name of the mod's own, to change or close this screen later (`set_on`, `close_named`, `is_open`). A screen
+    /// with a name that is open already does not open again.
+    pub name: Option<String>,
+    pub background: Background,
+}
+
+/// What is behind a screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Background {
+    /// Vanilla's dark shade over the world.
+    #[default]
+    Shade,
+    /// The red shade of vanilla's death screen.
+    Death,
 }
 
 impl Screen {
@@ -31,7 +45,17 @@ impl Screen {
             title: None,
             root,
             handler: None,
+            name: None,
+            background: Background::Shade,
         }
+    }
+    pub fn name(mut self, name: &str) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+    pub fn background(mut self, background: Background) -> Self {
+        self.background = background;
+        self
     }
     pub fn title(mut self, title: Label) -> Self {
         self.title = Some(title);
@@ -55,6 +79,8 @@ pub(crate) struct Opened {
     pub view: View,
     pub title: Option<Label>,
     pub source: Source,
+    pub name: Option<String>,
+    pub background: Background,
 }
 
 pub(crate) struct Attached {
@@ -79,28 +105,62 @@ pub(crate) struct Client {
 
 pub(crate) static CLIENT: LazyLock<Mutex<Client>> = LazyLock::new(Default::default);
 
-enum Deferred {
+pub(crate) enum Deferred {
     Open(Box<Opened>),
     Back,
     Close,
+    CloseNamed(String),
     Chat(String),
     Narrate(String),
 }
 
 static QUEUE: Mutex<Vec<Deferred>> = Mutex::new(Vec::new());
 
-fn defer(d: Deferred) {
+pub(crate) fn defer(d: Deferred) {
     QUEUE.lock().unwrap().push(d);
 }
 
 /// Opens a screen over the world, or over the `craftorio_ui` screen that is open (Escape goes back to it).
 pub fn open(screen: Screen) {
-    let Screen { title, root, handler } = screen;
+    let Screen {
+        title,
+        root,
+        handler,
+        name,
+        background,
+    } = screen;
+    let view = View::new(root);
     defer(Deferred::Open(Box::new(Opened {
-        view: View::new(root),
+        view,
         title,
         source: Source::Local(handler),
+        name,
+        background,
     })));
+}
+
+/// Changes a node of the open screen named `name`.
+pub fn set_on(name: &str, id: &str, change: Change) -> bool {
+    let mut c = CLIENT.lock().unwrap();
+    c.stack
+        .iter_mut()
+        .filter(|o| o.name.as_deref() == Some(name))
+        .any(|o| o.view.change(id, &change))
+}
+
+/// Whether the screen named `name` is open.
+pub fn is_open(name: &str) -> bool {
+    CLIENT
+        .lock()
+        .unwrap()
+        .stack
+        .iter()
+        .any(|o| o.name.as_deref() == Some(name))
+}
+
+/// Closes the screen named `name`, if it is open; the others stay.
+pub fn close_named(name: &str) {
+    defer(Deferred::CloseNamed(name.into()));
 }
 
 /// Closes the top screen; the one under it shows again.
@@ -199,71 +259,6 @@ pub(crate) fn deliver(host: &dyn ClientHost, source: &Source, events: Vec<Event>
     }
 }
 
-/// A message from the server.
-pub(crate) fn received(host: &dyn ClientHost, message: ToClient) {
-    let mut c = CLIENT.lock().unwrap();
-    match message {
-        ToClient::Open { token, title, root, .. } => {
-            drop(c);
-            defer(Deferred::Open(Box::new(Opened {
-                view: View::new(root),
-                title,
-                source: Source::Server(token),
-            })));
-        }
-        ToClient::Attach {
-            token,
-            target,
-            place,
-            room,
-            stay,
-            root,
-            ..
-        } => {
-            let key = format!("server:{token}");
-            c.attached.retain(|a| a.key != key);
-            let view = View::new(root);
-            let source = Source::Server(token);
-            c.attached.push(Attached {
-                key,
-                target,
-                place,
-                room,
-                view,
-                source,
-                made: host.millis(),
-                seen: false,
-                stay,
-            });
-        }
-        ToClient::Set { token, node, change } => {
-            let key = format!("server:{token}");
-            if let Some(a) = c.attached.iter_mut().find(|a| a.key == key) {
-                a.view.change(&node, &change);
-            }
-            for o in c
-                .stack
-                .iter_mut()
-                .filter(|o| matches!(o.source, Source::Server(t) if t == token))
-            {
-                o.view.change(&node, &change);
-            }
-        }
-        ToClient::Close { token } => {
-            let key = format!("server:{token}");
-            c.attached.retain(|a| a.key != key);
-            let before = c.stack.len();
-            c.stack.retain(|o| !matches!(o.source, Source::Server(t) if t == token));
-            if before != c.stack.len() && c.stack.is_empty() {
-                drop(c);
-                defer(Deferred::Close);
-            }
-        }
-        ToClient::Hud { owner, id, hud } => c.huds.show(&owner, &id, hud, host.millis()),
-        ToClient::HudRemove { owner, id } => c.huds.remove(&owner, &id),
-    }
-}
-
 /// Each client tick: the deferred work, a closed mod screen, the attachments' and the HUD's times.
 pub(crate) fn tick(host: &mut dyn ClientHost) {
     let work: Vec<Deferred> = std::mem::take(&mut *QUEUE.lock().unwrap());
@@ -271,6 +266,9 @@ pub(crate) fn tick(host: &mut dyn ClientHost) {
         match d {
             Deferred::Open(opened) => {
                 let opened = *opened;
+                if opened.name.as_deref().is_some_and(is_open) {
+                    continue;
+                }
                 if host.mod_screen() != Some(MOD_ID) && !open_mod_screen(host) {
                     eprintln!("craftorio_ui: the screen cannot open now (another screen is open)");
                     if let Source::Server(token) = opened.source {
@@ -294,6 +292,17 @@ pub(crate) fn tick(host: &mut dyn ClientHost) {
                 }
             }
             Deferred::Close => host.mod_screen_close(MOD_ID),
+            Deferred::CloseNamed(name) => {
+                let empty = {
+                    let mut c = CLIENT.lock().unwrap();
+                    let before = c.stack.len();
+                    c.stack.retain(|o| o.name.as_deref() != Some(name.as_str()));
+                    before != c.stack.len() && c.stack.is_empty()
+                };
+                if empty {
+                    host.mod_screen_close(MOD_ID);
+                }
+            }
             Deferred::Chat(line) => {
                 if let Err(e) = host.send_chat(&line) {
                     eprintln!("craftorio_ui: the chat line was not sent: {e}");

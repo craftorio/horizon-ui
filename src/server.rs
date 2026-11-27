@@ -250,8 +250,15 @@ pub(crate) fn received(packet: Packet, cx: &mut dyn IPayloadContext) -> Result<(
 /// Checks an event against the session's tree and keeps its value. The handler and the widget's command.
 fn take_event(player: u128, token: u32, event: &Event) -> Option<(Option<Handler>, Option<String>, String)> {
     let mut s = SERVER.lock().unwrap();
-    let session = s.sessions.get_mut(&token).filter(|s| s.player == player)?;
+    let Some(session) = s.sessions.get_mut(&token).filter(|s| s.player == player) else {
+        eprintln!("craftorio_ui: no screen {token} of player {player:032x}");
+        return None;
+    };
     if !valid(&session.root, event) {
+        eprintln!(
+            "craftorio_ui: the screen {token} of {} has no such active widget",
+            session.owner
+        );
         return None;
     }
     if event.action == Action::Changed
@@ -264,12 +271,23 @@ fn take_event(player: u128, token: u32, event: &Event) -> Option<(Option<Handler
 }
 
 /// A menu closed: its attachments go.
-pub(crate) fn menu_closed(player: u128, window: i32) {
-    SERVER
-        .lock()
-        .unwrap()
-        .sessions
-        .retain(|_, s| !(s.player == player && s.window == Some(window)));
+pub(crate) fn menu_closed(host: &mut dyn ServerHost, player: u128, window: i32) {
+    let closed: Vec<u32> = {
+        let mut s = SERVER.lock().unwrap();
+        let tokens = s
+            .sessions
+            .iter()
+            .filter(|(_, s)| s.player == player && s.window == Some(window))
+            .map(|(t, _)| *t)
+            .collect();
+        s.sessions
+            .retain(|_, s| !(s.player == player && s.window == Some(window)));
+        tokens
+    };
+    // the client forgets them too: a menu opened again at once must not find the old widgets
+    for token in closed {
+        let _ = send(host, player, &ToClient::Close { token });
+    }
 }
 
 /// A player left: their screens go.

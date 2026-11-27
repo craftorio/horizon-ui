@@ -52,16 +52,20 @@ and run it with `horizon-ctl`: single player, and a second client over LAN. Do n
       language. Also `/craftorio_ui demo chest|pause|body`: buttons under a chest, a button on the pause menu, and a
       container screen of a mod's menu type (`crate::menu`, the way of Knockout's body screen).
 
-## 3. The first users (in Knockout's repository, with its owner's agreement)
+## 3. The first users (in Knockout's repository: its change `ui-screens`)
 
-- [ ] 3.1 Knockout lists `craftorio_ui` in `[dependencies]`.
-- [ ] 3.2 The body menu: a "Take all" button attached under the chest window; the hopper slot stays only for a client
-      without `craftorio_ui`.
-- [ ] 3.3 The rescue bar for the rescuer and the downed player, with their own labels in en, ru and uk.
+- [x] 3.1 Knockout lists `craftorio_ui` in `[dependencies]` (and as a path dependency for its checks).
+- [x] 3.2 The body screen: Knockout's menu type `knockout:body` (`menu::MenuLayout`), the armour slots apart, the
+      texts and the buttons "Take all" and "Take armour" (a server attachment); the chest menu with the hopper only
+      for a client without `craftorio_ui`.
+- [x] 3.3 The rescue bar for the rescuer and the downed player, and the HUD of a downed player, in en, ru and uk.
+- [x] 3.4 The K.O. screen (the owner's change of 2026-11-27, in place of "Give up" with a confirm): it opens when the
+      player goes down, in the look of the death screen; "Give up" runs `/giveup`; Esc closes it; the pause menu
+      button "Unconscious…" opens it again.
 
 ## 4. Checks and shipping
 
-- [ ] 4.1 `make check`; `openspec validate --strict ui-core`.
+- [x] 4.1 `make check`; `openspec validate --strict ui-core`.
 - [ ] 4.2 Add `craftorio_ui` to `mods.toml` of `craftorio/horizon-server` (before `knockout`); build the engine and
       the clients (Mac, Windows); check that the engine's build links `[dependencies]` between native mods (task
       1.1 checked only the client); deploy to the dev server; read the log.

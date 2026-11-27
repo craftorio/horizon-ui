@@ -1,6 +1,6 @@
 //! What a player did with a widget, and the changes a mod makes to an open screen. No game here.
 
-use crate::tree::{Kind, Label, Node};
+use crate::tree::{BarColor, Kind, Label, Node};
 use serde::{Deserialize, Serialize};
 
 /// The value of a widget.
@@ -54,6 +54,8 @@ pub enum Change {
     /// The value of a checkbox, slider, cycle button, text field or progress bar.
     Value(Value),
     Active(bool),
+    /// The colour of a progress bar.
+    Color(BarColor),
 }
 
 /// Applies a change to the node `id` of `root`. False when there is no such node, or the change does not fit it.
@@ -63,6 +65,7 @@ pub fn apply(root: &mut Node, id: &str, change: &Change) -> bool {
     };
     match (change, &mut node.kind) {
         (Change::Active(a), _) => node.active = *a,
+        (Change::Color(c), Kind::Progress { color, .. }) => *color = *c,
         (Change::Text(t), Kind::Label { text, .. }) => *text = t.clone(),
         (
             Change::Text(t),
