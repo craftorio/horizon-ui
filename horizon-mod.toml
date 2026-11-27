@@ -1,0 +1,13 @@
+id = "craftorio_ui"
+name = "Craftorio UI"
+version = "0.1.0"
+description = "A UI library for the Craftorio mods: vanilla widgets, layout, screens, widgets on game screens, HUD elements, and screens that a server mod opens."
+authors = ["Craftorio"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "3899847d5d19dc67d39cf2ab4a586ac653ba7373"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

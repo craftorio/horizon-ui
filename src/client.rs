@@ -1,0 +1,352 @@
+//! The client side: the public API for mods, the screen stack, the attachments, the HUD elements, and the work that
+//! needs a mutable host (open the mod screen, narrate, send chat), done in `client_tick_post`.
+
+use crate::event::{Change, Event};
+use crate::hud::{Hud, Huds};
+use crate::tree::{Label, Node};
+use crate::view::{Place, View};
+use crate::wire::{self, Target, ToClient, ToServer};
+use mod_api::{ClientHost, Narration, PayloadBytes, Text};
+use std::sync::{Arc, LazyLock, Mutex};
+
+/// The mod screen id: every `craftorio_ui` screen is one mod screen of this mod.
+pub const MOD_ID: &str = "craftorio_ui";
+/// A server attachment that matches no screen for this long is dropped.
+const ATTACH_WAIT_MS: u64 = 2000;
+
+/// What a mod does with the events of its screen or attachment. It runs in a screen hook, so it has a shared host;
+/// to open or close screens it calls `open`, `back`, `close` and `send_chat` of this module, which act a tick later.
+pub type Handler = Arc<dyn Fn(&dyn ClientHost, &Event) + Send + Sync>;
+
+/// A screen of a mod, on the client only.
+pub struct Screen {
+    pub title: Option<Label>,
+    pub root: Node,
+    pub handler: Option<Handler>,
+}
+
+impl Screen {
+    pub fn new(root: Node) -> Self {
+        Screen {
+            title: None,
+            root,
+            handler: None,
+        }
+    }
+    pub fn title(mut self, title: Label) -> Self {
+        self.title = Some(title);
+        self
+    }
+    pub fn on_event(mut self, handler: impl Fn(&dyn ClientHost, &Event) + Send + Sync + 'static) -> Self {
+        self.handler = Some(Arc::new(handler));
+        self
+    }
+}
+
+/// Who gets the events of a view.
+#[derive(Clone)]
+pub(crate) enum Source {
+    Local(Option<Handler>),
+    /// A server's screen: the events go back with its token.
+    Server(u32),
+}
+
+pub(crate) struct Opened {
+    pub view: View,
+    pub title: Option<Label>,
+    pub source: Source,
+}
+
+pub(crate) struct Attached {
+    pub key: String,
+    pub target: Target,
+    pub place: Place,
+    pub room: f32,
+    pub view: View,
+    pub source: Source,
+    pub made: u64,
+    pub seen: bool,
+    /// A server attachment that stays until the server closes it.
+    pub stay: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct Client {
+    pub stack: Vec<Opened>,
+    pub attached: Vec<Attached>,
+    pub huds: Huds,
+}
+
+pub(crate) static CLIENT: LazyLock<Mutex<Client>> = LazyLock::new(Default::default);
+
+enum Deferred {
+    Open(Box<Opened>),
+    Back,
+    Close,
+    Chat(String),
+    Narrate(String),
+}
+
+static QUEUE: Mutex<Vec<Deferred>> = Mutex::new(Vec::new());
+
+fn defer(d: Deferred) {
+    QUEUE.lock().unwrap().push(d);
+}
+
+/// Opens a screen over the world, or over the `craftorio_ui` screen that is open (Escape goes back to it).
+pub fn open(screen: Screen) {
+    let Screen { title, root, handler } = screen;
+    defer(Deferred::Open(Box::new(Opened {
+        view: View::new(root),
+        title,
+        source: Source::Local(handler),
+    })));
+}
+
+/// Closes the top screen; the one under it shows again.
+pub fn back() {
+    defer(Deferred::Back);
+}
+
+/// Closes every `craftorio_ui` screen.
+pub fn close() {
+    defer(Deferred::Close);
+}
+
+/// Sends a chat line or a command (`/giveup`) to the server, as the player.
+pub fn send_chat(line: &str) {
+    defer(Deferred::Chat(line.into()));
+}
+
+pub(crate) fn narrate(line: String) {
+    defer(Deferred::Narrate(line));
+}
+
+/// Changes a node of the top screen.
+pub fn set(id: &str, change: Change) -> bool {
+    CLIENT
+        .lock()
+        .unwrap()
+        .stack
+        .last_mut()
+        .is_some_and(|o| o.view.change(id, &change))
+}
+
+/// Puts widgets on a game screen whenever it is open (the pause menu, a container of a menu type), until `detach`.
+/// `key` names the attachment; a second `attach` with the same key replaces it.
+pub fn attach(key: &str, target: Target, place: Place, root: Node, handler: Option<Handler>) {
+    let mut c = CLIENT.lock().unwrap();
+    c.attached.retain(|a| a.key != key);
+    let view = View::new(root);
+    c.attached.push(Attached {
+        key: key.into(),
+        target,
+        place,
+        room: 0.0,
+        view,
+        source: Source::Local(handler),
+        made: 0,
+        seen: true,
+        stay: true,
+    });
+}
+
+pub fn detach(key: &str) {
+    CLIENT.lock().unwrap().attached.retain(|a| a.key != key);
+}
+
+/// Changes a node of an attachment.
+pub fn set_attached(key: &str, id: &str, change: Change) -> bool {
+    CLIENT
+        .lock()
+        .unwrap()
+        .attached
+        .iter_mut()
+        .find(|a| a.key == key)
+        .is_some_and(|a| a.view.change(id, &change))
+}
+
+/// Shows a HUD element of this client's own (no server).
+pub fn hud(host: &dyn ClientHost, owner: &str, id: &str, hud: Hud) {
+    CLIENT.lock().unwrap().huds.show(owner, id, hud, host.millis());
+}
+
+pub fn hud_remove(owner: &str, id: &str) {
+    CLIENT.lock().unwrap().huds.remove(owner, id);
+}
+
+/// Sends a message to the server.
+pub(crate) fn send(host: &dyn ClientHost, message: &ToServer) {
+    let Some(packet) = wire::pack(message) else { return };
+    match mod_api::encode_payload(&packet, wire::MAX_BYTES + 64) {
+        Ok(bytes) => {
+            if let Err(e) = host.queue_payload_to_server(&wire::c2s(), PayloadBytes(bytes)) {
+                eprintln!("craftorio_ui: a message to the server was not sent: {e:?}");
+            }
+        }
+        Err(e) => eprintln!("craftorio_ui: a message to the server was not encoded: {e:?}"),
+    }
+}
+
+/// Gives the events of a view to its handler or to the server. Called without the lock.
+pub(crate) fn deliver(host: &dyn ClientHost, source: &Source, events: Vec<Event>) {
+    for event in events {
+        match source {
+            Source::Local(Some(handler)) => handler(host, &event),
+            Source::Local(None) => {}
+            Source::Server(token) => send(host, &ToServer::Action { token: *token, event }),
+        }
+    }
+}
+
+/// A message from the server.
+pub(crate) fn received(host: &dyn ClientHost, message: ToClient) {
+    let mut c = CLIENT.lock().unwrap();
+    match message {
+        ToClient::Open { token, title, root, .. } => {
+            drop(c);
+            defer(Deferred::Open(Box::new(Opened {
+                view: View::new(root),
+                title,
+                source: Source::Server(token),
+            })));
+        }
+        ToClient::Attach {
+            token,
+            target,
+            place,
+            room,
+            stay,
+            root,
+            ..
+        } => {
+            let key = format!("server:{token}");
+            c.attached.retain(|a| a.key != key);
+            let view = View::new(root);
+            let source = Source::Server(token);
+            c.attached.push(Attached {
+                key,
+                target,
+                place,
+                room,
+                view,
+                source,
+                made: host.millis(),
+                seen: false,
+                stay,
+            });
+        }
+        ToClient::Set { token, node, change } => {
+            let key = format!("server:{token}");
+            if let Some(a) = c.attached.iter_mut().find(|a| a.key == key) {
+                a.view.change(&node, &change);
+            }
+            for o in c
+                .stack
+                .iter_mut()
+                .filter(|o| matches!(o.source, Source::Server(t) if t == token))
+            {
+                o.view.change(&node, &change);
+            }
+        }
+        ToClient::Close { token } => {
+            let key = format!("server:{token}");
+            c.attached.retain(|a| a.key != key);
+            let before = c.stack.len();
+            c.stack.retain(|o| !matches!(o.source, Source::Server(t) if t == token));
+            if before != c.stack.len() && c.stack.is_empty() {
+                drop(c);
+                defer(Deferred::Close);
+            }
+        }
+        ToClient::Hud { owner, id, hud } => c.huds.show(&owner, &id, hud, host.millis()),
+        ToClient::HudRemove { owner, id } => c.huds.remove(&owner, &id),
+    }
+}
+
+/// Each client tick: the deferred work, a closed mod screen, the attachments' and the HUD's times.
+pub(crate) fn tick(host: &mut dyn ClientHost) {
+    let work: Vec<Deferred> = std::mem::take(&mut *QUEUE.lock().unwrap());
+    for d in work {
+        match d {
+            Deferred::Open(opened) => {
+                let opened = *opened;
+                if host.mod_screen() != Some(MOD_ID) && !open_mod_screen(host) {
+                    eprintln!("craftorio_ui: the screen cannot open now (another screen is open)");
+                    if let Source::Server(token) = opened.source {
+                        send(&*host, &ToServer::Closed { token });
+                    }
+                    continue;
+                }
+                CLIENT.lock().unwrap().stack.push(opened);
+            }
+            Deferred::Back => {
+                let closed = CLIENT.lock().unwrap().stack.pop();
+                if let Some(Opened {
+                    source: Source::Server(token),
+                    ..
+                }) = closed
+                {
+                    send(&*host, &ToServer::Closed { token });
+                }
+                if CLIENT.lock().unwrap().stack.is_empty() {
+                    host.mod_screen_close(MOD_ID);
+                }
+            }
+            Deferred::Close => host.mod_screen_close(MOD_ID),
+            Deferred::Chat(line) => {
+                if let Err(e) = host.send_chat(&line) {
+                    eprintln!("craftorio_ui: the chat line was not sent: {e}");
+                }
+            }
+            Deferred::Narrate(line) => {
+                let _ = host.narrate(&Text::literal(line), Narration::Now);
+            }
+        }
+    }
+    let now = host.millis();
+    let screen = host.current_screen();
+    let mut closed = Vec::new();
+    {
+        let mut c = CLIENT.lock().unwrap();
+        if host.mod_screen() != Some(MOD_ID) {
+            for o in c.stack.drain(..) {
+                if let Source::Server(token) = o.source {
+                    closed.push(token);
+                }
+            }
+        }
+        let shown = |t: &Target| screen.as_ref().is_some_and(|s| t.matches(&s.id, s.menu.as_deref()));
+        c.attached.retain_mut(|a| {
+            if a.stay || !matches!(a.source, Source::Server(_)) {
+                return true;
+            }
+            if shown(&a.target) {
+                a.seen = true;
+                return true;
+            }
+            !a.seen && now.saturating_sub(a.made) < ATTACH_WAIT_MS
+        });
+        c.huds.expire(now);
+    }
+    for token in closed {
+        send(&*host, &ToServer::Closed { token });
+    }
+}
+
+/// Opens our mod screen. A game screen that is open (the pause menu, a container) closes first, as its Escape
+/// closes it: the player asked for the new screen on it.
+fn open_mod_screen(host: &mut dyn ClientHost) -> bool {
+    if host.mod_screen_open(MOD_ID) {
+        return true;
+    }
+    host.close_screen() && host.mod_screen_open(MOD_ID)
+}
+
+/// The player left the world: nothing of this one stays.
+pub(crate) fn reset() {
+    let mut c = CLIENT.lock().unwrap();
+    c.stack.clear();
+    c.attached.retain(|a| matches!(a.source, Source::Local(_)));
+    c.huds.clear();
+}

@@ -1,0 +1,50 @@
+# Craftorio UI
+
+Craftorio UI (working name, id `craftorio_ui`) is a shared UI library for the Craftorio mods on
+[Horizon](https://playhorizon.dev) (Minecraft Java Edition 26.3 in Rust).
+
+**Status: the core works (2026-11-28); the first users (Knockout) come next.** The plan is the OpenSpec change
+`openspec/changes/ui-core/`. `/craftorio_ui demo` (and `demo chest`, `demo pause`, `demo body`) shows every part, for
+operators.
+
+## For a mod
+
+List `craftorio_ui = "^0.1"` in `[dependencies]` of `horizon-mod.toml`, and call:
+
+- on the server: `server::open`, `server::attach`, `server::set`, `server::close`, `server::hud`,
+  `server::hud_remove` (the player's events come to a handler, checked);
+- on the client: `client::open`, `client::back`, `client::close`, `client::attach`, `client::detach`,
+  `client::send_chat`, `client::hud`;
+- for a container screen of the mod's own menu type: `menu::MenuLayout`.
+
+A screen is a tree of `Node`s (`tree`), built in Rust or read from JSON. A WebAssembly mod runs `/craftorio_ui`.
+
+## Why
+
+Mods need real UI. Today the body menu of Knockout shows a hopper item in a chest slot as its "Take all" button.
+There is no progress bar for a rescue, and there are no settings screens. Later mods (Waystones, the screens of
+Grief Protection, an emote wheel) need buttons, lists, text fields, progress bars and tooltips. Each mod must not
+make its own.
+
+## What it will give
+
+- Widgets that look like vanilla Minecraft, because they are drawn from the game's own widget sprites: button,
+  text field, checkbox, slider, cycle button, label, icon, scroll area, tabs, panel, progress bar, tooltip.
+- A layout: rows, columns, grids, stacks and scroll areas, with fixed, content and fill sizes.
+- Screens of a mod's own, with Back and Escape.
+- Widgets on a screen of the game, for example a button on a container screen.
+- HUD elements, for example a progress bar over the hotbar.
+- Screens that a server mod opens on a player's client. The player's clicks come back to that mod on the server.
+- For WebAssembly server mods: the same screens and HUD elements through a command.
+
+All player text is in English, Russian and Ukrainian.
+
+It is a native mod with `side = "both"`: it goes into the server engine and into the client that Craftorio builds
+(craftorio-launcher's `scripts/horizon-native-client.sh`).
+
+We write our own code. From other UI libraries (owo-lib, LibGui, CreativeCore, YACL, Cloth Config) we take only
+ideas.
+
+## Licence
+
+MIT. See `LICENSE`.
