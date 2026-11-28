@@ -3,6 +3,7 @@ name = "CUI"
 version = "0.1.0"
 description = "A UI library for the Craftorio mods: vanilla widgets, layout, screens, widgets on game screens, HUD elements, and screens that a server mod opens."
 authors = ["Craftorio"]
+license = "MIT"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]
