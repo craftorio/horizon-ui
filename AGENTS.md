@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Craftorio UI (`craftorio_ui`, a working name): a shared UI library for the Craftorio mods on Horizon (Minecraft 26.3
+CUI (`craftorio_ui`): a shared UI library for the Craftorio mods on Horizon (Minecraft 26.3
 in Rust, our fork `craftorio/horizon`). A native mod with `side = "both"`: in the server engine and in Craftorio's
 client. Other native mods use it through `[dependencies]` in their `horizon-mod.toml`. WebAssembly server mods use
 its command.

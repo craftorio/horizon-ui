@@ -1,4 +1,4 @@
-# Craftorio UI: the core
+# CUI: the core
 
 ## Why
 
@@ -21,7 +21,7 @@ and no way for a server mod to open a screen and get its clicks. That is what th
 
 ## What changes
 
-A new native mod, Craftorio UI (id `craftorio_ui`), with `side = "both"` and no mixin:
+A new native mod, CUI (id `craftorio_ui`), with `side = "both"` and no mixin:
 
 - **The look is vanilla** (the owner's decision, 2026-11-27). Each widget is drawn from the game's own widget
   sprites (`gui/sprites/widget/button`, `slider`, `checkbox`, `scroller`, `tab`, `text_field` and the others) with

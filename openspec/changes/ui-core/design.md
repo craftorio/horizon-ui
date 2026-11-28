@@ -1,4 +1,4 @@
-# Design: Craftorio UI core
+# Design: CUI core
 
 The evidence (file and line in `../horizon`) is in `../horizon-work/ui-research.md`. This file gives the decisions.
 

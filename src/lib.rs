@@ -1,4 +1,4 @@
-//! Craftorio UI (`craftorio_ui`): a UI library for the Craftorio mods, with the look of vanilla Minecraft.
+//! CUI (`craftorio_ui`): a UI library for the Craftorio mods, with the look of vanilla Minecraft.
 //!
 //! - Pure parts, tested without the game: `tree` (a screen as data), `event` (events and changes, the server's
 //!   checks), `layout` (rows, columns, grids, stacks, scroll areas), `state` (focus, scroll, drags, input).

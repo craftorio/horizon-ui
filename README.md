@@ -1,6 +1,6 @@
-# Craftorio UI
+# CUI
 
-Craftorio UI (working name, id `craftorio_ui`) is a shared UI library for the Craftorio mods on
+CUI (id `craftorio_ui`) is a shared UI library for the Craftorio mods on
 [Horizon](https://playhorizon.dev) (Minecraft Java Edition 26.3 in Rust).
 
 **Status: the core works, and Knockout uses it (2026-11-28): the body screen, the K.O. screen, the HUD.** The plan is the OpenSpec change

@@ -2,7 +2,7 @@ schema: spec-driven
 
 # What the AI is told when it writes this project's artifacts.
 context: |
-  Craftorio UI (working name, id `craftorio_ui`): a native Horizon mod in Rust (on the server and in the client that Craftorio builds), for Minecraft 26.3 in Rust (our fork craftorio/horizon). It is a shared UI library for the Craftorio mods: vanilla-looking widgets (the game's own widget sprites), layout, screens, widgets on container screens, HUD elements, and screens that a server mod opens and whose clicks come back to it. The first user is Knockout (craftorio/horizon-knockout).
+  CUI (id `craftorio_ui`): a native Horizon mod in Rust (on the server and in the client that Craftorio builds), for Minecraft 26.3 in Rust (our fork craftorio/horizon). It is a shared UI library for the Craftorio mods: vanilla-looking widgets (the game's own widget sprites), layout, screens, widgets on container screens, HUD elements, and screens that a server mod opens and whose clicks come back to it. The first user is Knockout (craftorio/horizon-knockout).
   We write our own code. From other UI libraries (owo-lib, LibGui, CreativeCore, YACL, Cloth Config) we take only ideas.
   Read AGENTS.md first: its rules hold for the artifacts too.
   Write every artifact (proposal, design, specs, tasks) in Simplified English, in the spirit of ASD-STE100:
