@@ -48,4 +48,4 @@ ideas.
 
 ## Licence
 
-MIT. See `LICENSE`.
+GPL-3.0-only, see `LICENSE`. A mod that uses this mod's code must also be GPL.
