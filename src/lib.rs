@@ -19,6 +19,8 @@ pub mod event;
 mod fields;
 pub mod hud;
 mod inbox;
+#[cfg(test)]
+mod lang_tests;
 pub mod layout;
 pub mod menu;
 mod route;
