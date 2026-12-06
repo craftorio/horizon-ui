@@ -63,6 +63,8 @@ last fact: a hook that the host forgets fails without a message. The `FORWARDS` 
 
 ## Open questions for the owner
 
+All answered (the owner, 2026-12-07): every recommended answer below is taken.
+
 1. **The native mod's ids.** Keep today's ids (`craftorio_ui:s2c`, `craftorio_ui:c2s`, `craftorio_ui:hud`) in the
    native mod, or move it to the new pattern (`craftorio_ui:cui_s2c` ...)? Recommended: keep them. Nothing gains
    from a rename, and "exactly as today" is easy to check.
