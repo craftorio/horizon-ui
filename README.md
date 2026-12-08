@@ -48,4 +48,4 @@ ideas.
 
 ## Licence
 
-GPL-3.0-only, see `LICENSE`. A mod that uses this mod's code must also be GPL.
+LGPL-3.0-or-later, see `LICENSE`. A mod that uses this mod's code must stay under the LGPL.
