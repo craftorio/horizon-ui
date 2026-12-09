@@ -49,7 +49,7 @@ A wasm mod cannot depend on a native mod: Horizon refuses mixed dependencies at 
   (2026-12-07).
 - No wasm build of the native mod `craftorio_ui` itself. Its dependents stay native (Knockout needs JEA, which has
   mixins: `docs/mod-api-native-vs-wasm.md`, "Our mods").
-- Moving Idols is the change `idols-wasm` in `horizon-idols`. Knockout, Curios and Iron Chests do not move.
+- Moving Idols is the change `idols-wasm-port` in `horizon-idols-wasm` (it replaces `idols-wasm` of `horizon-idols`). Knockout, Curios and Iron Chests do not move.
 - No Horizon change.
 - Publishing (a public repository, a release, Horizon's registry) is not part of this change. It is a later step,
   and it needs the owner's yes.

@@ -1,7 +1,7 @@
 //! The screen hooks' way to the views: the `craftorio_ui` mod screen (the top of the stack) and the attachments of
 //! the game screen that is open. The handlers run after the lock is let go.
 
-use crate::client::{Background, CLIENT, Client, MOD_ID, Opened, Source, deliver, narrate, send};
+use crate::client::{Background, CLIENT, Client, Opened, Source, deliver, narrate, send};
 use crate::state::Input;
 use crate::view::{Place, View};
 use crate::wire::ToServer;
@@ -37,7 +37,7 @@ fn after(host: &dyn ClientHost, view: &View, source: &Source, input: Input) -> A
 
 /// Whether our mod screen is the one open.
 fn ours(host: &dyn ClientHost, screen: &ScreenView<'_>) -> bool {
-    screen.id == "mod" && host.mod_screen() == Some(MOD_ID)
+    screen.id == "mod" && crate::ids::mod_id().is_some_and(|id| host.mod_screen() == Some(id))
 }
 
 /// The attachments of the open screen, and whether this hook draws them: a container screen's in the foreground

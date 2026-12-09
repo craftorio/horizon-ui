@@ -1,5 +1,6 @@
 //! `/craftorio_ui`: the way of WebAssembly server mods (they cannot link a native mod, but they can run its command,
-//! task 1.7 of ui-core) and of operators. Only the console and operators of level 2 run it.
+//! task 1.7 of ui-core) and of operators. Only the console and operators of level 2 run it. The root is the mod id
+//! of this copy of CUI (`crate::ids`): `/craftorio_ui` in the native mod, `/<host>` in a mod that builds the core in.
 //!
 //! - `/craftorio_ui open <players> <json>`: `{"owner": "mymod", "title": {...}, "root": {...}}`. Each widget with a
 //!   `command` runs it when the player uses it, as the console, with `{player}`, `{token}` and `{value}` put in.
@@ -11,27 +12,38 @@
 //!
 //! The feedback names the tokens: `run_command_with_output` gives them back to the caller.
 
-use crate::event::{Change, Event};
+use crate::event::Change;
+#[cfg(feature = "hud")]
 use crate::hud::Hud;
 use crate::server;
 use crate::tree::{Label, Node};
-use mod_api::{
-    Command, CommandArgumentValue, CommandSource, Flow, RegisterCommandsEvent, RunModCommandEvent, ServerHost, Text,
-};
+#[cfg(feature = "demo")]
+use mod_api::CommandSource;
+use mod_api::{Command, CommandArgumentValue, Flow, RegisterCommandsEvent, RunModCommandEvent, ServerHost, Text};
 use serde::Deserialize;
 
+/// The usage lines of the command with the root `root`, by the features of this build.
+pub(crate) fn usage(root: &str) -> Vec<String> {
+    let mut lines = vec![
+        format!("{root} open <players:players> <json:text>"),
+        format!("{root} set <player:player> <token:integer> <node:word> <json:text>"),
+        format!("{root} close <player:player> <token:integer>"),
+    ];
+    if cfg!(feature = "hud") {
+        lines.push(format!("{root} hud <players:players> <json:text>"));
+        lines.push(format!("{root} hud_remove <players:players> <owner:word> <id:word>"));
+    }
+    if cfg!(feature = "demo") {
+        lines.push(format!("{root} demo [what:word]"));
+    }
+    lines
+}
+
 pub fn register(event: &mut RegisterCommandsEvent<'_>) {
-    event.commands.extend([
-        Command::op("craftorio_ui open <players:players> <json:text>", 2),
-        Command::op(
-            "craftorio_ui set <player:player> <token:integer> <node:word> <json:text>",
-            2,
-        ),
-        Command::op("craftorio_ui close <player:player> <token:integer>", 2),
-        Command::op("craftorio_ui hud <players:players> <json:text>", 2),
-        Command::op("craftorio_ui hud_remove <players:players> <owner:word> <id:word>", 2),
-        Command::op("craftorio_ui demo [what:word]", 2),
-    ]);
+    let Some(ids) = crate::ids::ids() else { return };
+    event
+        .commands
+        .extend(usage(&ids.mod_id).iter().map(|line| Command::op(line, 2)));
 }
 
 #[derive(Deserialize)]
@@ -42,6 +54,7 @@ struct OpenArgs {
     root: Node,
 }
 
+#[cfg(feature = "hud")]
 #[derive(Deserialize)]
 struct HudArgs {
     owner: String,
@@ -54,8 +67,11 @@ fn say(host: &mut dyn ServerHost, line: String) {
 }
 
 pub fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flow {
+    let Some(root) = crate::ids::mod_id() else {
+        return Flow::Continue;
+    };
     let literals = &event.command.literals;
-    if literals.first().map(String::as_str) != Some("craftorio_ui") {
+    if literals.first().map(String::as_str) != Some(root) {
         return Flow::Continue;
     }
     let mut players = Vec::new();
@@ -76,39 +92,42 @@ pub fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flo
             Ok(args) => {
                 for p in players {
                     let r = server::open(host, p, &args.owner, args.title.clone(), args.root.clone(), None);
-                    say(host, format!("craftorio_ui open {p:032x}: {r:?}"));
+                    say(host, format!("{root} open {p:032x}: {r:?}"));
                 }
             }
-            Err(e) => say(host, format!("craftorio_ui open: bad JSON: {e}")),
+            Err(e) => say(host, format!("{root} open: bad JSON: {e}")),
         },
         Some("set") => match (players.first(), token, serde_json::from_str::<Change>(&text(1))) {
             (Some(p), Some(t), Ok(change)) => {
                 let r = server::set(host, *p, t, &text(0), change);
-                say(host, format!("craftorio_ui set: {r:?}"));
+                say(host, format!("{root} set: {r:?}"));
             }
-            (_, _, Err(e)) => say(host, format!("craftorio_ui set: bad JSON: {e}")),
-            _ => say(host, "craftorio_ui set: no player or token".into()),
+            (_, _, Err(e)) => say(host, format!("{root} set: bad JSON: {e}")),
+            _ => say(host, format!("{root} set: no player or token")),
         },
         Some("close") => {
             if let (Some(p), Some(t)) = (players.first(), token) {
                 let r = server::close(host, *p, t);
-                say(host, format!("craftorio_ui close: {r:?}"));
+                say(host, format!("{root} close: {r:?}"));
             }
         }
+        #[cfg(feature = "hud")]
         Some("hud") => match serde_json::from_str::<HudArgs>(&text(0)) {
             Ok(args) => {
                 for p in players {
                     let r = server::hud(host, p, &args.owner, &args.id, args.hud.clone());
-                    say(host, format!("craftorio_ui hud {p:032x}: {r:?}"));
+                    say(host, format!("{root} hud {p:032x}: {r:?}"));
                 }
             }
-            Err(e) => say(host, format!("craftorio_ui hud: bad JSON: {e}")),
+            Err(e) => say(host, format!("{root} hud: bad JSON: {e}")),
         },
+        #[cfg(feature = "hud")]
         Some("hud_remove") => {
             for p in players {
                 let _ = server::hud_remove(host, p, &text(0), &text(1));
             }
         }
+        #[cfg(feature = "demo")]
         Some("demo") => match event.source {
             CommandSource::Player { player, .. } => {
                 let p = player.uuid();
@@ -118,9 +137,9 @@ pub fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flo
                     Some("body") => crate::demo_body::open(host, p),
                     _ => crate::demo::open(host, p),
                 };
-                say(host, format!("craftorio_ui demo: {r:?}"));
+                say(host, format!("{root} demo: {r:?}"));
             }
-            _ => say(host, "craftorio_ui demo: run it as a player".into()),
+            _ => say(host, format!("{root} demo: run it as a player")),
         },
         _ => return Flow::Continue,
     }
@@ -128,45 +147,32 @@ pub fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flo
     Flow::Cancel
 }
 
-/// A UUID as commands take it: `8-4-4-4-12` hex digits.
-pub fn uuid(player: u128) -> String {
-    let h = format!("{player:032x}");
-    format!(
-        "{}-{}-{}-{}-{}",
-        &h[0..8],
-        &h[8..12],
-        &h[12..16],
-        &h[16..20],
-        &h[20..32]
-    )
-}
+#[cfg(test)]
+mod tests {
+    use crate::ids::Ids;
 
-/// A value as one command argument: plain when it is only letters, digits, `_`, `-`, `.` and `+`; else in double
-/// quotes with `\` and `"` escaped, so it cannot add words to the command.
-pub fn quote(value: &str) -> String {
-    let plain = !value.is_empty() && value.chars().all(|c| c.is_ascii_alphanumeric() || "_-.+".contains(c));
-    if plain {
-        return value.into();
+    /// The native mod's command is as before the core (the six lines of `register` then).
+    #[cfg(feature = "demo")]
+    #[test]
+    fn native_usage_is_as_before() {
+        assert_eq!(
+            super::usage(&Ids::native().mod_id),
+            [
+                "craftorio_ui open <players:players> <json:text>",
+                "craftorio_ui set <player:player> <token:integer> <node:word> <json:text>",
+                "craftorio_ui close <player:player> <token:integer>",
+                "craftorio_ui hud <players:players> <json:text>",
+                "craftorio_ui hud_remove <players:players> <owner:word> <id:word>",
+                "craftorio_ui demo [what:word]",
+            ]
+        );
     }
-    let mut out = String::from("\"");
-    for c in value.chars().filter(|c| !c.is_control()) {
-        if c == '"' || c == '\\' {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out.push('"');
-    out
-}
 
-/// A widget's command with `{player}`, `{token}` and `{value}` put in.
-pub fn fill(line: &str, player: u128, token: u32, event: &Event) -> String {
-    let value = event
-        .value
-        .as_ref()
-        .map(|v| quote(&v.plain()))
-        .unwrap_or_else(|| quote(""));
-    line.replace("{player}", &uuid(player))
-        .replace("{token}", &token.to_string())
-        .replace("{value}", &value)
+    #[test]
+    fn a_host_has_its_own_root() {
+        let lines = super::usage(&Ids::of("craftorio_idols").mod_id);
+        assert!(lines.iter().all(|l| l.starts_with("craftorio_idols ")), "{lines:?}");
+        let expected = 3 + 2 * usize::from(cfg!(feature = "hud")) + usize::from(cfg!(feature = "demo"));
+        assert_eq!(lines.len(), expected);
+    }
 }

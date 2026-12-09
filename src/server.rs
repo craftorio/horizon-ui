@@ -3,6 +3,7 @@
 //! each event against the tree it sent, and keeps the values it took.
 
 use crate::event::{Action, Change, Event, apply, valid};
+#[cfg(feature = "hud")]
 use crate::hud::Hud;
 use crate::tree::{Label, Node, TreeError, check};
 use crate::view::Place;
@@ -181,6 +182,7 @@ pub fn is_open(player: u128, token: u32) -> bool {
 }
 
 /// Shows a HUD element on `player`'s client, in place of `owner`'s element `id`.
+#[cfg(feature = "hud")]
 pub fn hud(host: &mut dyn ServerHost, player: u128, owner: &str, id: &str, hud: Hud) -> Result<(), UiError> {
     check(&hud.root).map_err(UiError::Tree)?;
     send(
@@ -194,6 +196,7 @@ pub fn hud(host: &mut dyn ServerHost, player: u128, owner: &str, id: &str, hud: 
     )
 }
 
+#[cfg(feature = "hud")]
 pub fn hud_remove(host: &mut dyn ServerHost, player: u128, owner: &str, id: &str) -> Result<(), UiError> {
     send(
         host,
@@ -237,7 +240,7 @@ pub(crate) fn received(packet: Packet, cx: &mut dyn IPayloadContext) -> Result<(
             if let Some(line) = command {
                 let ran = host
                     .commands()
-                    .run_command(&crate::command::fill(&line, player, token, &event));
+                    .run_command(&crate::widget_command::fill(&line, player, token, &event));
                 if !ran {
                     eprintln!("craftorio_ui: the command of a widget of {owner} failed: {line}");
                 }

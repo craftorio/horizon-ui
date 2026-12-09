@@ -53,7 +53,7 @@ Choice: **A**. Reasons:
   (a wasm host is its own module).
 
 The risk of A: Horizon's tools could find `#[horizon_mod]` in the source of a dependency even when the feature is
-off. The spike of `idols-wasm` (task 1) checks it; the fallback is B.
+off. The spike of `idols-wasm-port` (task 1, in `horizon-idols-wasm`) checks it; the fallback is B.
 
 ## Decision 2: ids come from the host, set once
 
@@ -108,10 +108,18 @@ must not act on an event that `hooks::*` cancelled (it returns `Flow::Cancel` at
 `server::hud`, `server::hud_remove`, `client::hud` and the `Hud` type are not compiled, so a host cannot send a HUD
 element that its client does not draw. Without `commands`, `command.rs` is not compiled.
 
+Changed in the work (the coder, 2026-12-09): the command of a widget (`Node::command`, run by the server when the
+player uses the widget) is not part of `/craftorio_ui`, and every build needs it. Its helpers (`fill`, `quote`,
+`uuid`) moved from `command.rs` to `src/widget_command.rs`, which is always compiled. `make check` also runs
+clippy and the tests with `--no-default-features`.
+
 ## Decision 5: the text keys
 
-`lang::core()` gives the core's keys with their texts, from the crate's own `assets/craftorio_ui/lang/*.json`
-(`include_str!`), without the `craftorio_ui.demo.*` keys. The host copies them into its lang files (Idols: its
+`lang::core()` gives the core's keys with their texts, without the `craftorio_ui.demo.*` keys.
+
+Changed in the work (the coder, 2026-12-09): the texts are a table in `src/lang.rs`, not `include_str!` of
+`assets/craftorio_ui/lang/*.json`. The native build may compile `src/` without `assets/` beside it, and a missing
+file would break the native mod. A test keeps the table the same as the lang files. The host copies them into its lang files (Idols: its
 `tools/lang.py`) and tests that each key is there with the same text. The keys stay `craftorio_ui.*` (open question 2).
 
 ## What a built-in copy loses
@@ -125,6 +133,6 @@ element that its client does not draw. Without `commands`, `command.rs` is not c
 ## Risks
 
 - Wasm build gaps of the core (the payload codec at `src/wire.rs:23-35`, the statics without atomics, the module
-  size): the spike of `idols-wasm` and `probes/core-host/` check them.
+  size): the spike of `idols-wasm-port` and `probes/core-host/` check them.
 - A refactor changes the native behaviour: the wire ids are fixed by a test, and the in-game checks run Knockout,
   Curios, Iron Chests and `/craftorio_ui demo` with the new build.

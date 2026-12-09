@@ -1,5 +1,6 @@
-//! HUD elements: small trees (labels, progress bars, icons) in the HUD layer `craftorio_ui:hud`. Each has an owner
-//! mod, an id, an anchor and a time to live, so a lost "remove" cannot leave it on the screen.
+//! HUD elements: small trees (labels, progress bars, icons) in CUI's HUD layer (`craftorio_ui:hud` in the native
+//! mod). Each has an owner mod, an id, an anchor and a time to live, so a lost "remove" cannot leave it on the
+//! screen.
 
 use crate::layout::{Measure, layout, natural};
 use crate::text::GameMeasure;
@@ -7,8 +8,6 @@ use crate::tree::{BarColor, Group, Kind, Label, Node};
 use mod_api::{ClientHost, DrawContext};
 use serde::{Deserialize, Serialize};
 
-/// The id of the HUD layer.
-pub const LAYER: &str = "craftorio_ui:hud";
 /// A tick of the game, in milliseconds.
 const TICK_MS: f32 = 50.0;
 

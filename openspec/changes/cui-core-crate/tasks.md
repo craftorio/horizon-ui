@@ -14,34 +14,36 @@ prefix `cui-`.
 
 ## 1. Before the work
 
-- [ ] 1.1 Do task 1 (the spike) of `idols-wasm` in `../horizon-idols` first. Stop if it finds a blocker of the core
-      on wasm; report it to the owner with a fix. Check: the spike's table is in `idols-wasm/design.md`, and it lists
-      no blocker for the core, or each blocker has a fix the owner agreed.
+- [ ] 1.1 Do task 1 (the spike) of `idols-wasm-port` in `../horizon-idols-wasm` first (it replaces the old
+      `idols-wasm` of `../horizon-idols`; another agent does it). Stop if it finds a blocker of the core on wasm;
+      report it to the owner with a fix. Groups 2 and 3 are refactors that hold either way and need not wait.
+      Check: the spike's table is in `../horizon-idols-wasm/openspec/changes/idols-wasm-port/design.md` ("Spike
+      result"), and it lists no blocker for the core, or each blocker has a fix the owner agreed.
 
 ## 2. The ids
 
-- [ ] 2.1 `src/ids.rs`: `Ids`, `Ids::of`, `Ids::native`, the `OnceLock`, `ids()`; a second set is refused with a log
+- [x] 2.1 `src/ids.rs`: `Ids`, `Ids::of`, `Ids::native`, the `OnceLock`, `ids()`; a second set is refused with a log
       line. Check: unit tests for `Ids::of("craftorio_idols")` (four ids), `Ids::native()` (today's four ids, written
       out in the test), and a second set kept out.
-- [ ] 2.2 `wire.rs`, `client.rs`, `route.rs`, `hud.rs`: read the ids in place of `S2C`, `C2S`, `MOD_ID` and `LAYER`.
+- [x] 2.2 `wire.rs`, `client.rs`, `route.rs`, `hud.rs`: read the ids in place of `S2C`, `C2S`, `MOD_ID` and `LAYER`.
       Check: `grep -n '"craftorio_ui' src` finds only `ids.rs`, the demo and log lines; the tests pass.
-- [ ] 2.3 `command.rs`: the command root is the host's mod id. Check: a test of the usage lines with
+- [x] 2.3 `command.rs`: the command root is the host's mod id. Check: a test of the usage lines with
       `Ids::native()` gives the same six lines as today (`src/command.rs:25-33`).
 
 ## 3. Hooks and features
 
-- [ ] 3.1 `src/hooks.rs`: one function for each hook of `src/lib.rs:72-168` (design, decision 3), and `FORWARDS`
+- [x] 3.1 `src/hooks.rs`: one function for each hook of `src/lib.rs:72-168` (design, decision 3), and `FORWARDS`
       by feature. Make `route`, `inbox` and the payload handlers reachable from it, not public. Check: `cargo test`;
       a test that `FORWARDS` with no features has 14 names and with all features 19 (the count is in the test, with
       the list).
-- [ ] 3.2 `Cargo.toml`: the features `native-mod` (default), `commands`, `hud`, `demo` (design, decision 4); `cfg`
+- [x] 3.2 `Cargo.toml`: the features `native-mod` (default), `commands`, `hud`, `demo` (design, decision 4); `cfg`
       on `command.rs`, `demo.rs`, `demo_body.rs`, the HUD API. Check: `cargo clippy --all-targets
       --no-default-features -- -D warnings` and `cargo test --no-default-features` pass; also with each one feature.
-- [ ] 3.3 `src/native.rs`: the `#[horizon_mod]` impl, each hook one call of `hooks::*` with `Ids::native()`, behind
+- [x] 3.3 `src/native.rs`: the `#[horizon_mod]` impl, each hook one call of `hooks::*` with `Ids::native()`, behind
       `native-mod`; `src/lib.rs` keeps only the modules and the re-exports. Check: a test reads `src/native.rs` and
       finds a call for each name of `FORWARDS` with all features; `git diff` shows no change of behaviour in
       `server.rs`, `client.rs`, `view.rs`, `draw.rs` other than the ids.
-- [ ] 3.4 `src/lang.rs`: `lang::core()` from the crate's lang files, without `craftorio_ui.demo.*`. Check: a test
+- [x] 3.4 `src/lang.rs`: `lang::core()` from the crate's lang files, without `craftorio_ui.demo.*`. Check: a test
       that it has six keys in en, ru and uk, and that `src/view.rs`'s keys are among them.
 
 ## 4. Checks of the wasm core
@@ -74,6 +76,6 @@ prefix `cui-`.
 ## 7. At the end
 
 - [ ] 7.1 `make check`, also with `--no-default-features`; `openspec validate cui-core-crate --strict`. Check: all pass.
-- [ ] 7.2 Shipping is the main session's: the new `craftorio_ui` goes out with `idols-wasm`, in one engine and client
+- [ ] 7.2 Shipping is the main session's: the new `craftorio_ui` goes out with `idols-wasm-port`, in one engine and client
       release (`make horizon-release` in craftorio-launcher), and it is checked on the dev server with Knockout and
       Idols. Publishing (a public repository, a release, Horizon's registry) is a later step that needs the owner's yes.

@@ -1,16 +1,15 @@
-//! The two payload channels of `craftorio_ui`, both optional (a client without the mod can join): `craftorio_ui:s2c`
-//! from the server, `craftorio_ui:c2s` from the client. A message is JSON in one string, so the tree can grow
-//! without a new channel schema.
+//! The two payload channels of CUI, both optional (a client without the mod can join): `ids().s2c` from the server,
+//! `ids().c2s` from the client (`craftorio_ui:s2c` and `craftorio_ui:c2s` in the native mod, `crate::ids`). A
+//! message is JSON in one string, so the tree can grow without a new channel schema.
 
 use crate::event::{Change, Event};
+#[cfg(feature = "hud")]
 use crate::hud::Hud;
 use crate::tree::Node;
 use crate::view::Place;
 use mod_api::{PayloadCodec, PayloadDecodeError, PayloadId, PayloadReader, PayloadWriter};
 use serde::{Deserialize, Serialize};
 
-pub const S2C: &str = "craftorio_ui:s2c";
-pub const C2S: &str = "craftorio_ui:c2s";
 /// The longest message, in bytes of JSON (as a mod menu's extra data).
 pub const MAX_BYTES: usize = 32 * 1024;
 
@@ -95,11 +94,13 @@ pub enum ToClient {
     Close {
         token: u32,
     },
+    #[cfg(feature = "hud")]
     Hud {
         owner: String,
         id: String,
         hud: Hud,
     },
+    #[cfg(feature = "hud")]
     HudRemove {
         owner: String,
         id: String,
@@ -114,12 +115,14 @@ pub enum ToServer {
     Closed { token: u32 },
 }
 
-pub fn s2c() -> PayloadId {
-    PayloadId(S2C.into())
+/// The channel from the server, after `hooks::register`.
+pub fn s2c() -> Option<PayloadId> {
+    crate::ids::ids().map(|i| PayloadId(i.s2c.clone()))
 }
 
-pub fn c2s() -> PayloadId {
-    PayloadId(C2S.into())
+/// The channel from the client, after `hooks::register`.
+pub fn c2s() -> Option<PayloadId> {
+    crate::ids::ids().map(|i| PayloadId(i.c2s.clone()))
 }
 
 /// A message as a packet; None when it is too big.
