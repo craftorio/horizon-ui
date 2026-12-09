@@ -1,0 +1,15 @@
+[package]
+name = "craftorio-cui-probe"
+version = "0.1.0"
+license = "LGPL-3.0-or-later"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The core of CUI, built in: on wasm32 the crate has no native mod. No command, no HUD (`Ids::of`).
+craftorio_ui = { package = "craftorio-ui", path = "../.." }
+# The mod API of the craftorio/horizon checkout beside horizon-ui.
+horizon-mod-api = { path = "../../../horizon/crates/horizon-mod-api" }
+
+# A mod is its own project, not a member of any workspace.
+[workspace]

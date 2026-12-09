@@ -52,10 +52,11 @@ prefix `cui-`.
 
 ## 4. Checks of the wasm core
 
-- [ ] 4.1 `probes/core-host/`: a small wasm mod (`craftorio_cui_probe`, not shipped) with
+- [x] 4.1 `probes/core-host/`: a small wasm mod (`craftorio_cui_probe`, not shipped) with
       `craftorio-ui` (no command, no HUD), all forwards, and one `server::attach` on a vanilla chest. Build it
       with `cargo horizon-mod build --wasm` as `craftorio-launcher/scripts/horizon-mods.sh` does (staged in
       `../horizon/target/craftorio-mods/`). Check: the `.hmod` builds; its `mod.wasm` size is in the report.
+      Result (2026-12-09): it builds; `mod.wasm` 14.5 MB, the `.hmod` 3.3 MB. The probe is in git (`.gitignore`).
 - [ ] 4.2 In game: the native client with `craftorio_ui` and the probe's `.hmod` in the home's `horizon-mods/`. Open a
       chest: the probe's button is on it and clicks; `/craftorio_ui demo` still opens. Check: screenshots
       `cui-probe-chest.png`, `cui-demo.png`.

@@ -1,0 +1,11 @@
+# A test build of the OpenSpec change cui-core-crate (task 4.1): a WebAssembly mod that builds the CUI core in.
+# Not shipped.
+id = "craftorio_cui_probe"
+name = "CUI core probe"
+version = "0.1.0"
+description = "Builds the CUI core in and puts a button under a vanilla chest."
+authors = ["Craftorio"]
+license = "LGPL-3.0-or-later"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

@@ -1,3 +1,5 @@
 target/
 mod.wasm
-probes/
+# the probes of ui-core are local; core-host (cui-core-crate) is a check of the core and stays in git
+probes/*
+!probes/core-host/
