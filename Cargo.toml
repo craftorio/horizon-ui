@@ -5,18 +5,8 @@ license = "LGPL-3.0-or-later"
 edition = "2024"
 publish = false
 
-# `native-mod` (on by default): the native mod `craftorio_ui`, as before the core. Without it the crate is the core
-# that a mod builds in (`default-features = false`): no `#[horizon_mod]`, the host forwards its hooks (`hooks`).
-[features]
-default = ["native-mod"]
-native-mod = ["commands", "hud", "demo"]
-# The command `/<mod id>` (`/craftorio_ui` in the native mod).
-commands = []
-# The HUD layer and the HUD API (`server::hud`, `client::hud`, `Hud`).
-hud = []
-# `/craftorio_ui demo` and its menu type. It needs the native mod's ids and data: a host never turns it on.
-demo = ["commands", "hud"]
-
+# No [features]: Horizon refuses a native mod with Cargo features (E_NATIVE_FEATURES). The native mod is compiled
+# for every target but wasm32 (`src/native.rs`); a WebAssembly mod builds this crate in as the core.
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 # the mod's own serde_json, of the same serde as its derives (the SDK's serde_json is another crate's copy)

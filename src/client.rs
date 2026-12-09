@@ -2,7 +2,6 @@
 //! needs a mutable host (open the mod screen, narrate, send chat), done in `client_tick_post`.
 
 use crate::event::{Change, Event};
-#[cfg(feature = "hud")]
 use crate::hud::{Hud, Huds};
 use crate::tree::{Label, Node};
 use crate::view::{Place, View};
@@ -99,7 +98,6 @@ pub(crate) struct Attached {
 pub(crate) struct Client {
     pub stack: Vec<Opened>,
     pub attached: Vec<Attached>,
-    #[cfg(feature = "hud")]
     pub huds: Huds,
 }
 
@@ -227,12 +225,10 @@ pub fn set_attached(key: &str, id: &str, change: Change) -> bool {
 }
 
 /// Shows a HUD element of this client's own (no server).
-#[cfg(feature = "hud")]
 pub fn hud(host: &dyn ClientHost, owner: &str, id: &str, hud: Hud) {
     CLIENT.lock().unwrap().huds.show(owner, id, hud, host.millis());
 }
 
-#[cfg(feature = "hud")]
 pub fn hud_remove(owner: &str, id: &str) {
     CLIENT.lock().unwrap().huds.remove(owner, id);
 }
@@ -342,7 +338,6 @@ pub(crate) fn tick(host: &mut dyn ClientHost) {
             }
             !a.seen && now.saturating_sub(a.made) < ATTACH_WAIT_MS
         });
-        #[cfg(feature = "hud")]
         c.huds.expire(now);
     }
     for token in closed {
@@ -364,6 +359,5 @@ pub(crate) fn reset() {
     let mut c = CLIENT.lock().unwrap();
     c.stack.clear();
     c.attached.retain(|a| matches!(a.source, Source::Local(_)));
-    #[cfg(feature = "hud")]
     c.huds.clear();
 }

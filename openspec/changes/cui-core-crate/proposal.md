@@ -22,22 +22,24 @@ A wasm mod cannot depend on a native mod: Horizon refuses mixed dependencies at 
 
 ## What changes
 
-- The crate `craftorio-ui` gets a Cargo feature `native-mod`, on by default. With it, the crate is the native mod
-  `craftorio_ui` as today. Without it, the crate is the **core**: no `#[horizon_mod]`, the same public API
+- The crate `craftorio-ui` is the native mod `craftorio_ui` as today on every target but wasm32. On wasm32 the crate
+  is the **core**: no `#[horizon_mod]`, the same public API
   (`server`, `client`, `menu`, `text`, `tree`, `event`, `layout`, `draw`, `view`, `Label`, `Node` and the others).
 - The core takes its ids from the host mod: `Ids::of("<host>")` gives the payload ids `<host>:cui_s2c` and
   `<host>:cui_c2s`, the mod screen id `<host>`, the HUD layer `<host>:cui_hud` and the command root `<host>`.
   `Ids::native()` gives today's ids (`craftorio_ui:s2c`, `craftorio_ui:c2s`, `craftorio_ui`, `craftorio_ui:hud`).
 - A new public module `hooks` has one free function for each hook CUI needs. The host calls them from its own
   `impl Hooks`. A list of these names (`hooks::FORWARDS`) lets the host test that it forwards each one.
-- Three Cargo features cut parts the host may not need: `commands` (`/<host> ...`), `hud` (the HUD layer and
-  `server::hud`) and `demo` (`/craftorio_ui demo`, its menu). `native-mod` turns all three on.
+- The ids also turn on the parts a host may not need: `Ids::with_commands` (`/<host> ...`) and `Ids::with_hud` (the
+  HUD layer and `server::hud`). The demo (`/craftorio_ui demo`, its menu) is the native mod's only. `Ids::native()`
+  has all three. (The first plan had Cargo features for this; Horizon refuses a native mod with Cargo features, so
+  the spike of `idols-wasm-port` changed it: design, decisions 1 and 4.)
 - The core's own text keys (`craftorio_ui.checked`, `.not_checked`, `.back`, `.close`, `.done`, `.cancel`) are
   available to the host with their texts in en, ru and uk (`lang::core()`), so that the host copies them into its own
   lang files and tests them.
 - The native mod becomes a thin wrapper (`src/native.rs`) that calls `hooks::*` with `Ids::native()`. Its ids, its
   wire format, its command and its hooks stay as they are today. Knockout, Curios and Iron Chests change nothing.
-- A test build `probes/core-host/` (not shipped) is a small wasm mod that builds the core in, so that a change of CUI
+- A test build `probes/core-host/` (not shipped, but in git) is a small wasm mod that builds the core in, so that a change of CUI
   can be checked for wasm without Idols.
 
 ## Non-goals

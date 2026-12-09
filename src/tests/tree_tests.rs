@@ -1,5 +1,4 @@
 use crate::event::{Action, Change, Event, Value, apply, valid};
-#[cfg(feature = "hud")]
 use crate::hud::Hud;
 use crate::text::{Lang, fill as fill_pattern, resolve};
 use crate::tree::{BarColor, Group, Kind, Label, Node, TreeError, check, from_json, to_json};
@@ -24,11 +23,7 @@ fn column(children: Vec<Node>) -> Node {
 
 #[test]
 fn json_goes_there_and_back() {
-    // the demo has every widget; a build without it has a small tree
-    #[cfg(feature = "demo")]
     let root = crate::demo::tree();
-    #[cfg(not(feature = "demo"))]
-    let root = column(vec![button("a"), column(vec![button("b")])]);
     let json = to_json(&root);
     assert_eq!(from_json(&json).unwrap(), root);
 }
@@ -198,7 +193,6 @@ fn messages_go_there_and_back() {
         root: button("take_all"),
     };
     assert_eq!(unpack::<ToClient>(&pack(&open).unwrap()).unwrap(), open);
-    #[cfg(feature = "hud")]
     {
         let hud = ToClient::Hud {
             owner: "knockout".into(),

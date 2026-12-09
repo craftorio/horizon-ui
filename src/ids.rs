@@ -2,6 +2,10 @@
 //! `craftorio_ui` uses `Ids::native()`; a mod that builds the core in gives its own mod id (`Ids::of`), because
 //! Horizon accepts a registration only in the namespace of the mod that makes it.
 //!
+//! The ids also say which parts of CUI the mod uses: the command `/<mod id>` and the HUD layer. A host turns them on
+//! with `with_commands` and `with_hud`; the native mod has both, and the demo. (These are not Cargo features:
+//! Horizon refuses a native mod with Cargo features, `E_NATIVE_FEATURES`.)
+//!
 //! `hooks::register` sets the ids once. A second set with other ids is refused with a log line: one build has one
 //! copy of CUI, with one set of ids.
 
@@ -19,17 +23,39 @@ pub struct Ids {
     pub c2s: String,
     /// The HUD layer.
     pub hud_layer: String,
+    /// The command `/<mod_id>` (`open`, `set`, `close`, and `hud`, `hud_remove` with the HUD).
+    pub commands: bool,
+    /// The HUD layer and `server::hud`, `server::hud_remove`. Without it they give `UiError::NoHud`.
+    pub hud: bool,
+    /// `/craftorio_ui demo` and its menu: the native mod only, as its data is `craftorio_ui`'s.
+    pub demo: bool,
 }
 
 impl Ids {
-    /// The ids of the core in the mod `host`: `host`, `host:cui_s2c`, `host:cui_c2s`, `host:cui_hud`.
+    /// The ids of the core in the mod `host`: `host`, `host:cui_s2c`, `host:cui_c2s`, `host:cui_hud`. No command,
+    /// no HUD, no demo.
     pub fn of(host: &str) -> Ids {
         Ids {
             mod_id: host.into(),
             s2c: format!("{host}:cui_s2c"),
             c2s: format!("{host}:cui_c2s"),
             hud_layer: format!("{host}:cui_hud"),
+            commands: false,
+            hud: false,
+            demo: false,
         }
+    }
+
+    /// With the command `/<mod id>`. The host also forwards `register_commands` and `run_mod_command`.
+    pub fn with_commands(mut self) -> Ids {
+        self.commands = true;
+        self
+    }
+
+    /// With the HUD layer. The host also forwards `register_gui_layers` and `gui_layer_draw`.
+    pub fn with_hud(mut self) -> Ids {
+        self.hud = true;
+        self
     }
 
     /// The ids of the native mod `craftorio_ui`, as they were before the core: they do not change.
@@ -39,6 +65,9 @@ impl Ids {
             s2c: "craftorio_ui:s2c".into(),
             c2s: "craftorio_ui:c2s".into(),
             hud_layer: "craftorio_ui:hud".into(),
+            commands: true,
+            hud: true,
+            demo: cfg!(not(target_arch = "wasm32")),
         }
     }
 }
@@ -94,6 +123,9 @@ mod tests {
         assert_eq!(ids.s2c, "craftorio_idols:cui_s2c");
         assert_eq!(ids.c2s, "craftorio_idols:cui_c2s");
         assert_eq!(ids.hud_layer, "craftorio_idols:cui_hud");
+        assert!(!ids.commands && !ids.hud && !ids.demo);
+        let ids = ids.with_commands().with_hud();
+        assert!(ids.commands && ids.hud && !ids.demo);
     }
 
     #[test]
@@ -103,6 +135,7 @@ mod tests {
         assert_eq!(ids.s2c, "craftorio_ui:s2c");
         assert_eq!(ids.c2s, "craftorio_ui:c2s");
         assert_eq!(ids.hud_layer, "craftorio_ui:hud");
+        assert!(ids.commands && ids.hud && ids.demo);
     }
 
     #[test]

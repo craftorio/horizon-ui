@@ -1,6 +1,6 @@
 //! The command of a widget (`Node::command`): the server runs it as the console when the player uses the widget,
-//! with `{player}`, `{token}` and `{value}` put in. It is part of every build, with or without the feature
-//! `commands` (which is only the command `/<mod id>` of CUI itself).
+//! with `{player}`, `{token}` and `{value}` put in. Every copy of CUI needs it, with or without its
+//! command `/<mod id>` (`Ids::with_commands`).
 
 use crate::event::Event;
 

@@ -33,7 +33,7 @@
   crate must name the SDK at one fixed path (`docs/modding/src/how-to/native-mods/01-the-mods-crate.md:72-85`). Our
   native staging rewrites the API path of the root `Cargo.toml` only (`craftorio-launcher/scripts/horizon-native-client.sh:110`).
 
-## Decision 1: one crate with a feature, not two crates
+## Decision 1: one crate; the native mod on every target but wasm32
 
 Options:
 
@@ -41,28 +41,44 @@ Options:
   `#[horizon_mod]` impl) compiles only with the feature. A host uses `default-features = false`.
 - **B. Two crates: the root stays the native mod, the core is a local crate under `src/core/`.** The root re-exports
   the core.
+- **C. One crate `craftorio-ui`, no Cargo features. `src/native.rs` and the demo compile only when the target is not
+  `wasm32` (`#[cfg(not(target_arch = "wasm32"))]`).** A WebAssembly host names the crate as it is.
 
-Choice: **A**. Reasons:
+The first choice was A. **Changed after the spike (2026-12-09): the choice is C.** The spike of `idols-wasm-port`
+(task 1, `../horizon-idols-wasm/openspec/changes/idols-wasm-port/design.md`, "Spike result") found that Horizon's
+launcher refuses a native mod with a non-empty `[features]` table (`E_NATIVE_FEATURES`,
+`../horizon/launcher/src/native_mods/prebuilt.rs:94-100`): A broke a native client build. B does not help: a local
+crate follows the same manifest rules, and it needs our native staging to rewrite a second API path
+(`horizon-native-client.sh:110`, `horizon-server/build/chain.sh:77`). C needs no Horizon change and no build script
+change. The spike also found:
 
-- The owner's decision names the core crate `craftorio-ui` (`decisions.md:1030-1031`). In A the package name stays,
-  so the dependents' `Cargo.toml` lines stay unchanged.
-- B needs our native staging to rewrite a second API path (`horizon-native-client.sh:110`, and the same in
-  `horizon-server/build/chain.sh:77`), and the core could not hold `assets/` (a local crate carries only `.rs` and
-  `.toml`). A needs no change of a build script for the native mod.
+- `#[horizon_mod]` in the dependency gives `rust-lld: duplicate symbol: __horizon_mod_hooks` in a wasm host. C has
+  no `#[horizon_mod]` on wasm32.
+- An `impl Hooks` without the macro does not compile (`E0046 missing subscribed`). The core gives its hooks as
+  plain functions (decision 3).
+
+Reasons for one crate (A and C):
+
+- The owner's decision names the core crate `craftorio-ui` (`decisions.md:1030-1031`). The package name stays, so the
+  dependents' `Cargo.toml` lines stay unchanged.
 - One crate is one set of statics in each build: the native mod and a built-in copy never meet in one binary
   (a wasm host is its own module).
 
-The risk of A: Horizon's tools could find `#[horizon_mod]` in the source of a dependency even when the feature is
-off. The spike of `idols-wasm-port` (task 1, in `horizon-idols-wasm`) checks it; the fallback is B.
+What C costs: a native mod cannot build the core in (it would get the native mod too). This was not allowed anyway
+(open question 4). And on a native target the crate root has the native mod's function `hooks()` beside the module
+`hooks` (the native build calls `<crate>::hooks`): a host calls `cui::hooks::<name>(...)` by its path, because
+`use craftorio_ui::hooks` brings the function too and collides with the host's own `hooks()`.
 
 ## Decision 2: ids come from the host, set once
 
 ```rust
-pub struct Ids { mod_id, s2c, c2s, hud_layer }   // all String or &'static str
+pub struct Ids { mod_id, s2c, c2s, hud_layer: String, commands, hud, demo: bool }
 impl Ids {
-    pub fn of(host: &'static str) -> Ids;   // host, host:cui_s2c, host:cui_c2s, host:cui_hud
-    pub fn native() -> Ids;                 // craftorio_ui, craftorio_ui:s2c, craftorio_ui:c2s, craftorio_ui:hud
-}
+    pub fn of(host: &str) -> Ids;           // host, host:cui_s2c, host:cui_c2s, host:cui_hud; no parts
+    pub fn with_commands(self) -> Ids;      // the command /<host>
+    pub fn with_hud(self) -> Ids;           // the HUD layer
+    pub fn native() -> Ids;                 // craftorio_ui, craftorio_ui:s2c, craftorio_ui:c2s, craftorio_ui:hud;
+}                                           // command, HUD and (not on wasm32) the demo
 ```
 
 - `hooks::register(r, ids)` keeps the ids in a `OnceLock` and registers the two payload channels with them, in the
@@ -74,44 +90,52 @@ impl Ids {
 - A call before `register` (none is expected: `register` is the first hook) does nothing and logs once. It does not
   fall back to `Ids::native()`: a silent wrong id is worse than a missed call.
 - The owner string of `server::open` and `server::attach` stays the host's own argument, as today.
-- The `demo` feature keeps `craftorio_ui:demo` and the owner `craftorio_ui`: its data file
-  (`data/craftorio_ui/horizon/menu/demo.json`) is in the native mod only. `demo` needs `native-mod`'s ids; a host
-  never turns it on.
+- The demo keeps `craftorio_ui:demo` and the owner `craftorio_ui`: its data file
+  (`data/craftorio_ui/horizon/menu/demo.json`) is in the native mod only. Only `Ids::native()` turns it on, and it
+  is not compiled on wasm32.
 
 ## Decision 3: hooks as free functions, and a list of them
 
 `pub mod hooks` has one function for each hook of `src/lib.rs:72-168`, with the same arguments as the hook, so that
 a forward is one line:
 
-| Function | Feature |
+| Function | Part |
 |---|---|
 | `register(r, ids)` | always |
 | `menu_closed(host, event)`, `player_logged_out(event)` | always |
 | `client_tick_post(host)`, `client_player_logging_out()` | always |
 | `screen_render_post`, `screen_render_foreground`, `screen_room` | always |
 | `screen_mouse_button_pressed_pre`, `..._released_pre`, `screen_mouse_dragged_pre`, `screen_mouse_scrolled_pre`, `screen_key_pressed_pre`, `screen_char_typed_pre` (each gives a `Flow`) | always |
-| `register_commands(event)`, `run_mod_command(host, event) -> Flow` | `commands` |
-| `register_gui_layers(event)`, `gui_layer_draw(host, event)` | `hud` |
-| `screen_render_background(event)`; `register` also adds the demo menu part | `demo` |
+| `register_commands(event)`, `run_mod_command(host, event) -> Flow` | `Ids::commands` |
+| `register_gui_layers(event)`, `gui_layer_draw(host, event)` | `Ids::hud` |
+| `screen_render_background(event)`; `register` also adds the demo menu part | `Ids::demo` (not on wasm32) |
 
-`hooks::FORWARDS` is the list of the hook names that the enabled features need. A host's test reads its own
-`src/lib.rs` and finds a call `hooks::<name>` for each name. The native wrapper has the same test. Reason: a missed
+`hooks::FORWARDS` is the list of the 14 names that every host needs; `hooks::forwards(&ids)` adds the names of the
+parts that `ids` turns on (19 in the native mod). A host's test reads its own `src/lib.rs` and finds a call
+`hooks::<name>(` for each name (`hooks::missing(source, &ids)`). The native wrapper has the same test. Reason: a missed
 forward fails with no message (a widget draws but does not click).
 
 Order inside a host's hook: the host calls `hooks::*` first, then its own code. This is today's order: CUI's hooks
 run before its dependents' (dependency order, `hooks-and-the-host.md:13`). A host whose own input hook can cancel
 must not act on an event that `hooks::*` cancelled (it returns `Flow::Cancel` at once).
 
-## Decision 4: features
+## Decision 4: parts, not features
 
-`native-mod = ["commands", "hud", "demo"]`, `default = ["native-mod"]`, `demo = ["commands", "hud"]`. Without `hud`,
-`server::hud`, `server::hud_remove`, `client::hud` and the `Hud` type are not compiled, so a host cannot send a HUD
-element that its client does not draw. Without `commands`, `command.rs` is not compiled.
+First plan: the Cargo features `native-mod`, `commands`, `hud`, `demo`. **Changed after the spike (2026-12-09):** a
+native mod cannot have Cargo features (decision 1). The parts are in the ids, at run time:
 
-Changed in the work (the coder, 2026-12-09): the command of a widget (`Node::command`, run by the server when the
-player uses the widget) is not part of `/craftorio_ui`, and every build needs it. Its helpers (`fill`, `quote`,
-`uuid`) moved from `command.rs` to `src/widget_command.rs`, which is always compiled. `make check` also runs
-clippy and the tests with `--no-default-features`.
+- `Ids::of(host)` has no command and no HUD. `with_commands()` and `with_hud()` turn them on; the host then forwards
+  their hooks too (`hooks::forwards`).
+- Without the command, `register_commands` registers nothing and `run_mod_command` gives `Flow::Continue`.
+- Without the HUD, `register_gui_layers` adds no layer, and `server::hud` and `server::hud_remove` give
+  `UiError::NoHud` (a new variant), so a host cannot send a HUD element that its client does not draw. The HUD code
+  is compiled in all the same (the first plan did not compile it); the module size was not a problem in the spike.
+- The native mod (`Ids::native()`) has all three parts, as today.
+
+The command of a widget (`Node::command`, run by the server when the player uses the widget) is not part of
+`/craftorio_ui`, and every copy needs it. Its helpers (`fill`, `quote`, `uuid`) moved from `command.rs` to
+`src/widget_command.rs`. `make check` also runs `cargo clippy --lib --target wasm32-unknown-unknown`, the core as a
+WebAssembly host builds it.
 
 ## Decision 5: the text keys
 
@@ -119,8 +143,9 @@ clippy and the tests with `--no-default-features`.
 
 Changed in the work (the coder, 2026-12-09): the texts are a table in `src/lang.rs`, not `include_str!` of
 `assets/craftorio_ui/lang/*.json`. The native build may compile `src/` without `assets/` beside it, and a missing
-file would break the native mod. A test keeps the table the same as the lang files. The host copies them into its lang files (Idols: its
-`tools/lang.py`) and tests that each key is there with the same text. The keys stay `craftorio_ui.*` (open question 2).
+file would break the native mod. A test keeps the table the same as the lang files.
+
+The host copies them into its lang files (Idols: its `tools/lang.py`) and tests that each key is there with the same text. The keys stay `craftorio_ui.*` (open question 2).
 
 ## What a built-in copy loses
 

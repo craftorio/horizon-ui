@@ -13,37 +13,40 @@
 //! The feedback names the tokens: `run_command_with_output` gives them back to the caller.
 
 use crate::event::Change;
-#[cfg(feature = "hud")]
 use crate::hud::Hud;
+use crate::ids::Ids;
 use crate::server;
 use crate::tree::{Label, Node};
-#[cfg(feature = "demo")]
+#[cfg(not(target_arch = "wasm32"))]
 use mod_api::CommandSource;
 use mod_api::{Command, CommandArgumentValue, Flow, RegisterCommandsEvent, RunModCommandEvent, ServerHost, Text};
 use serde::Deserialize;
 
-/// The usage lines of the command with the root `root`, by the features of this build.
-pub(crate) fn usage(root: &str) -> Vec<String> {
+/// The usage lines of the command of a copy with `ids` (its root is `ids.mod_id`), by the parts it has.
+pub(crate) fn usage(ids: &Ids) -> Vec<String> {
+    let root = &ids.mod_id;
     let mut lines = vec![
         format!("{root} open <players:players> <json:text>"),
         format!("{root} set <player:player> <token:integer> <node:word> <json:text>"),
         format!("{root} close <player:player> <token:integer>"),
     ];
-    if cfg!(feature = "hud") {
+    if ids.hud {
         lines.push(format!("{root} hud <players:players> <json:text>"));
         lines.push(format!("{root} hud_remove <players:players> <owner:word> <id:word>"));
     }
-    if cfg!(feature = "demo") {
+    if ids.demo {
         lines.push(format!("{root} demo [what:word]"));
     }
     lines
 }
 
 pub fn register(event: &mut RegisterCommandsEvent<'_>) {
-    let Some(ids) = crate::ids::ids() else { return };
+    let Some(ids) = crate::ids::ids().filter(|i| i.commands) else {
+        return;
+    };
     event
         .commands
-        .extend(usage(&ids.mod_id).iter().map(|line| Command::op(line, 2)));
+        .extend(usage(ids).iter().map(|line| Command::op(line, 2)));
 }
 
 #[derive(Deserialize)]
@@ -54,7 +57,6 @@ struct OpenArgs {
     root: Node,
 }
 
-#[cfg(feature = "hud")]
 #[derive(Deserialize)]
 struct HudArgs {
     owner: String,
@@ -67,9 +69,10 @@ fn say(host: &mut dyn ServerHost, line: String) {
 }
 
 pub fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flow {
-    let Some(root) = crate::ids::mod_id() else {
+    let Some(ids) = crate::ids::ids().filter(|i| i.commands) else {
         return Flow::Continue;
     };
+    let root = ids.mod_id.as_str();
     let literals = &event.command.literals;
     if literals.first().map(String::as_str) != Some(root) {
         return Flow::Continue;
@@ -111,8 +114,7 @@ pub fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flo
                 say(host, format!("{root} close: {r:?}"));
             }
         }
-        #[cfg(feature = "hud")]
-        Some("hud") => match serde_json::from_str::<HudArgs>(&text(0)) {
+        Some("hud") if ids.hud => match serde_json::from_str::<HudArgs>(&text(0)) {
             Ok(args) => {
                 for p in players {
                     let r = server::hud(host, p, &args.owner, &args.id, args.hud.clone());
@@ -121,14 +123,13 @@ pub fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flo
             }
             Err(e) => say(host, format!("{root} hud: bad JSON: {e}")),
         },
-        #[cfg(feature = "hud")]
-        Some("hud_remove") => {
+        Some("hud_remove") if ids.hud => {
             for p in players {
                 let _ = server::hud_remove(host, p, &text(0), &text(1));
             }
         }
-        #[cfg(feature = "demo")]
-        Some("demo") => match event.source {
+        #[cfg(not(target_arch = "wasm32"))]
+        Some("demo") if ids.demo => match event.source {
             CommandSource::Player { player, .. } => {
                 let p = player.uuid();
                 let r = match texts.first().map(String::as_str) {
@@ -152,11 +153,10 @@ mod tests {
     use crate::ids::Ids;
 
     /// The native mod's command is as before the core (the six lines of `register` then).
-    #[cfg(feature = "demo")]
     #[test]
     fn native_usage_is_as_before() {
         assert_eq!(
-            super::usage(&Ids::native().mod_id),
+            super::usage(&Ids::native()),
             [
                 "craftorio_ui open <players:players> <json:text>",
                 "craftorio_ui set <player:player> <token:integer> <node:word> <json:text>",
@@ -170,9 +170,9 @@ mod tests {
 
     #[test]
     fn a_host_has_its_own_root() {
-        let lines = super::usage(&Ids::of("craftorio_idols").mod_id);
+        let lines = super::usage(&Ids::of("craftorio_idols"));
         assert!(lines.iter().all(|l| l.starts_with("craftorio_idols ")), "{lines:?}");
-        let expected = 3 + 2 * usize::from(cfg!(feature = "hud")) + usize::from(cfg!(feature = "demo"));
-        assert_eq!(lines.len(), expected);
+        assert_eq!(lines.len(), 3);
+        assert_eq!(super::usage(&Ids::of("craftorio_idols").with_hud()).len(), 5);
     }
 }

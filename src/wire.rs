@@ -3,7 +3,6 @@
 //! message is JSON in one string, so the tree can grow without a new channel schema.
 
 use crate::event::{Change, Event};
-#[cfg(feature = "hud")]
 use crate::hud::Hud;
 use crate::tree::Node;
 use crate::view::Place;
@@ -94,13 +93,11 @@ pub enum ToClient {
     Close {
         token: u32,
     },
-    #[cfg(feature = "hud")]
     Hud {
         owner: String,
         id: String,
         hud: Hud,
     },
-    #[cfg(feature = "hud")]
     HudRemove {
         owner: String,
         id: String,

@@ -3,7 +3,6 @@
 //! each event against the tree it sent, and keeps the values it took.
 
 use crate::event::{Action, Change, Event, apply, valid};
-#[cfg(feature = "hud")]
 use crate::hud::Hud;
 use crate::tree::{Label, Node, TreeError, check};
 use crate::view::Place;
@@ -25,6 +24,8 @@ pub enum UiError {
     TooBig,
     NoScreen,
     Send(String),
+    /// The mod that has this copy of CUI did not turn on its HUD layer (`Ids::with_hud`).
+    NoHud,
 }
 
 struct Session {
@@ -182,8 +183,8 @@ pub fn is_open(player: u128, token: u32) -> bool {
 }
 
 /// Shows a HUD element on `player`'s client, in place of `owner`'s element `id`.
-#[cfg(feature = "hud")]
 pub fn hud(host: &mut dyn ServerHost, player: u128, owner: &str, id: &str, hud: Hud) -> Result<(), UiError> {
+    hud_on()?;
     check(&hud.root).map_err(UiError::Tree)?;
     send(
         host,
@@ -196,8 +197,8 @@ pub fn hud(host: &mut dyn ServerHost, player: u128, owner: &str, id: &str, hud: 
     )
 }
 
-#[cfg(feature = "hud")]
 pub fn hud_remove(host: &mut dyn ServerHost, player: u128, owner: &str, id: &str) -> Result<(), UiError> {
+    hud_on()?;
     send(
         host,
         player,
@@ -206,6 +207,14 @@ pub fn hud_remove(host: &mut dyn ServerHost, player: u128, owner: &str, id: &str
             id: id.into(),
         },
     )
+}
+
+/// Whether this copy has its HUD layer: a HUD element of a copy without it would never be drawn.
+fn hud_on() -> Result<(), UiError> {
+    match crate::ids::ids() {
+        Some(ids) if ids.hud => Ok(()),
+        _ => Err(UiError::NoHud),
+    }
 }
 
 /// A message from a client.

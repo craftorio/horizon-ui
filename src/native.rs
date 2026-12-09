@@ -1,4 +1,4 @@
-//! The native mod `craftorio_ui` (the feature `native-mod`): each hook is one call of `crate::hooks` with the native
+//! The native mod `craftorio_ui` (every target but wasm32): each hook is one call of `crate::hooks` with the native
 //! ids (`Ids::native()`), so its ids, its wire format, its command and its hooks are as they were before the core.
 
 use crate::ids::Ids;
@@ -105,8 +105,7 @@ mod tests {
     /// Each hook that CUI needs is forwarded: a missed one would fail in game without a message.
     #[test]
     fn every_hook_is_forwarded() {
-        let missing = crate::hooks::missing(include_str!("native.rs"));
+        let missing = crate::hooks::missing(include_str!("native.rs"), &crate::Ids::native());
         assert!(missing.is_empty(), "native.rs does not forward {missing:?}");
-        assert_eq!(crate::hooks::FORWARDS.len(), 19);
     }
 }

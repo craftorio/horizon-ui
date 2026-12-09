@@ -71,9 +71,7 @@ pub(crate) fn received(host: &dyn ClientHost, message: ToClient) {
                 defer(Deferred::Close);
             }
         }
-        #[cfg(feature = "hud")]
         ToClient::Hud { owner, id, hud } => c.huds.show(&owner, &id, hud, host.millis()),
-        #[cfg(feature = "hud")]
         ToClient::HudRemove { owner, id } => c.huds.remove(&owner, &id),
     }
 }

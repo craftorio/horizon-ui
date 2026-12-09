@@ -13,6 +13,5 @@ check:
 	cargo fmt --check
 	cargo clippy --all-targets -- -D warnings
 	cargo test
-	# the core, as a mod builds it in (`default-features = false`)
-	cargo clippy --all-targets --no-default-features -- -D warnings
-	cargo test --no-default-features
+	# the core as a WebAssembly mod builds it in: no native mod, no demo
+	cargo clippy --lib --target wasm32-unknown-unknown -- -D warnings
