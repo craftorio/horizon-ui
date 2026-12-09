@@ -57,18 +57,31 @@ prefix `cui-`.
       with `cargo horizon-mod build --wasm` as `craftorio-launcher/scripts/horizon-mods.sh` does (staged in
       `../horizon/target/craftorio-mods/`). Check: the `.hmod` builds; its `mod.wasm` size is in the report.
       Result (2026-12-09): it builds; `mod.wasm` 14.5 MB, the `.hmod` 3.3 MB. The probe is in git (`.gitignore`).
-- [ ] 4.2 In game: the native client with `craftorio_ui` and the probe's `.hmod` in the home's `horizon-mods/`. Open a
+- [x] 4.2 In game: the native client with `craftorio_ui` and the probe's `.hmod` in the home's `horizon-mods/`. Open a
       chest: the probe's button is on it and clicks; `/craftorio_ui demo` still opens. Check: screenshots
       `cui-probe-chest.png`, `cui-demo.png`.
+      Result (2026-12-09): the button is under the chest, and a click says `craftorio_cui_probe: probe Pressed` in
+      chat (the server's handler, through `craftorio_cui_probe:cui_c2s`; `cui-probe-chest-clicked.png`). The demo
+      opens. No "Mods are missing". The probe's button stays (it attaches with no window), so it also shows on
+      `/craftorio_ui demo chest`: each copy has its own attachments, as the design says.
 
 ## 5. The native mod as today
 
-- [ ] 5.1 Build Knockout, Curios and Iron Chests against this checkout, with no change in their repositories. Check:
+- [x] 5.1 Build Knockout, Curios and Iron Chests against this checkout, with no change in their repositories. Check:
       `cargo build` (and their `make check`) in each passes; `git status` is clean in each.
-- [ ] 5.2 In game with `craftorio_ui`, Knockout, Curios and Iron Chests: Knockout's body menu (take armour), the Curios
+      Result (2026-12-09): `make check` passes in Knockout, Curios, Iron Chests and the native Idols; no file
+      changed. The native client build with CUI, JEA, Knockout, Curios and Iron Chests passes (no `E_NATIVE_FEATURES`).
+- [x] 5.2 In game with `craftorio_ui`, Knockout, Curios and Iron Chests: Knockout's body menu (take armour), the Curios
       screen, an iron chest's sort button, `/craftorio_ui demo` (every widget, the HUD bar, the demo chest). Check:
       screenshots `cui-knockout-body.png`, `cui-curios.png`, `cui-ironchest.png`, `cui-demo-hud.png`; each works as
       before.
+      Result (2026-12-09): the body menu shows "Take all" and "Take armour", and "Take all" moves the items
+      (`cui-knockout-body.png`, `cui-knockout-body-taken.png`); "Take armour" was off, as the body had no armour, so it
+      was not pressed. The Curios screen (key G) draws its panel and slots. The plan was wrong about Iron Chests: it
+      has no sort button; it uses only `menu::MenuLayout` for its screen, and that screen draws as before
+      (`cui-ironchest.png`). `/craftorio_ui demo`, `demo chest` and a HUD bar by `/craftorio_ui hud` work
+      (`cui-demo.png`, `cui-demo-chest.png`, `cui-demo-hud.png`). Not checked: the K.O. screen of a downed player and
+      its "Give up" button, and `demo body`, `demo pause`.
 
 ## 6. Documents
 
@@ -80,7 +93,7 @@ prefix `cui-`.
 
 ## 7. At the end
 
-- [ ] 7.1 `make check` (with the wasm32 clippy); `openspec validate cui-core-crate --strict`. Check: all pass.
+- [x] 7.1 `make check` (with the wasm32 clippy); `openspec validate cui-core-crate --strict`. Check: all pass.
 - [ ] 7.2 Shipping is the main session's: the new `craftorio_ui` goes out with `idols-wasm-port`, in one engine and client
       release (`make horizon-release` in craftorio-launcher), and it is checked on the dev server with Knockout and
       Idols. Publishing (a public repository, a release, Horizon's registry) is a later step that needs the owner's yes.
