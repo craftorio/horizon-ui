@@ -9,6 +9,20 @@ operators.
 
 ## For a mod
 
+There are two ways to use CUI:
+
+- **A native mod** uses the native mod `craftorio_ui` (below). Knockout, Curios and Iron Chests do this.
+- **A WebAssembly mod** builds CUI's core in (it cannot depend on a native mod). It names
+  `craftorio_ui = { package = "craftorio-ui", path = "../horizon-ui" }` in its `Cargo.toml` (on wasm32 the crate has
+  no `#[horizon_mod]`), and in its own `impl Hooks` it calls `cui::hooks::<name>(...)` for each name of
+  `hooks::forwards(&ids)`, first, before its own code. `register` gives its ids: `Ids::of("<its mod id>")`, with
+  `with_commands()` or `with_hud()` when it wants the command `/<its mod id>` or the HUD layer. A test of the mod
+  checks the forwards with `hooks::missing(include_str!("lib.rs"), &ids)`. The mod copies `lang::core()` into its
+  own lang files. `probes/core-host/` is a small example. The core has its own state: its HUD elements do not stack
+  with another copy's.
+
+### The native mod
+
 List `craftorio_ui = "^0.1"` in `[dependencies]` of `horizon-mod.toml`, and call:
 
 - on the server: `server::open`, `server::attach`, `server::set`, `server::close`, `server::hud`,
@@ -18,7 +32,8 @@ List `craftorio_ui = "^0.1"` in `[dependencies]` of `horizon-mod.toml`, and call
   `client::hud`;
 - for a container screen of the mod's own menu type: `menu::MenuLayout`.
 
-A screen is a tree of `Node`s (`tree`), built in Rust or read from JSON. A WebAssembly mod runs `/craftorio_ui`.
+A screen is a tree of `Node`s (`tree`), built in Rust or read from JSON. A WebAssembly mod without the core can
+run `/craftorio_ui`.
 
 ## Why
 

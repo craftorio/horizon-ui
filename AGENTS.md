@@ -2,8 +2,9 @@
 
 CUI (`craftorio_ui`): a shared UI library for the Craftorio mods on Horizon (Minecraft 26.3
 in Rust, our fork `craftorio/horizon`). A native mod with `side = "both"`: in the server engine and in Craftorio's
-client. Other native mods use it through `[dependencies]` in their `horizon-mod.toml`. WebAssembly server mods use
-its command.
+client. Other native mods use it through `[dependencies]` in their `horizon-mod.toml`. A WebAssembly mod builds the
+same crate in as the **core** (OpenSpec change `cui-core-crate`): on wasm32 there is no native mod, the host forwards
+its hooks to `hooks::*` and gives its own ids (`Ids::of`). WebAssembly server mods without the core use its command.
 
 **Status: the core works, and Knockout uses it.** The plan is the OpenSpec change
 `openspec/changes/ui-core/`. The research is `../horizon-work/ui-research.md`.
@@ -17,8 +18,15 @@ its command.
   done in `client_tick_post`), `inbox.rs` (the server's messages), `route.rs` (the screen hooks), `hud.rs`, `menu.rs` (container screens of a mod's
   menu type).
 - Both sides: `wire.rs`. The server: `server.rs` (the API, tokens, checks), `command.rs` (`/craftorio_ui`).
-- `demo.rs`, `demo_body.rs`: `/craftorio_ui demo`. `lib.rs`: the hooks only.
-- `probes/`: the test builds of tasks group 1 (not shipped; the build copies only `src`, `assets` and `data`).
+- `demo.rs`, `demo_body.rs`: `/craftorio_ui demo` (not on wasm32). `lib.rs`: the modules and re-exports only.
+- The core: `ids.rs` (the ids and parts of a copy), `hooks.rs` (each hook as a function, `forwards`, `missing`),
+  `lang.rs` (the core's text keys for a host), `widget_command.rs` (the command of a widget). `native.rs`: the native
+  mod, each hook one call of `hooks::*` with `Ids::native()` (not on wasm32).
+- No Cargo features: Horizon refuses a native mod with them (`E_NATIVE_FEATURES`). Use `cfg(target_arch = "wasm32")`
+  or the parts in `Ids`. `make check` also runs clippy for `wasm32-unknown-unknown`.
+- `probes/`: the test builds of tasks group 1 of ui-core (local, not in git). `probes/core-host/` is in git: a
+  WebAssembly mod with the core built in, a check of the core on wasm. None is shipped; the build copies only `src`,
+  `assets` and `data`.
 
 ## The look
 

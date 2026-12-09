@@ -72,10 +72,10 @@ prefix `cui-`.
 
 ## 6. Documents
 
-- [ ] 6.1 `AGENTS.md` and `README.md`: two ways to use CUI (the native mod for native mods; the core with
+- [x] 6.1 `AGENTS.md` and `README.md`: two ways to use CUI (the native mod for native mods; the core with
       the crate as it is for a wasm mod, with the forwards and the lang copy). Check: the text is there; no
       file over 400 lines.
-- [ ] 6.2 `craftorio-launcher/docs/mod-api-native-vs-wasm.md`, "A shared library as a built-in crate": what the build
+- [x] 6.2 `craftorio-launcher/docs/mod-api-native-vs-wasm.md`, "A shared library as a built-in crate": what the build
       proved (the `#[horizon_mod]` only off wasm32, no Cargo features in a native mod, the module size). Check: the lines are there.
 
 ## 7. At the end
