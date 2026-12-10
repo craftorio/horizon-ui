@@ -42,7 +42,7 @@ its hooks to `hooks::*` and gives its own ids (`Ids::of`). WebAssembly server mo
   `craftorio/horizon-server`'s build. Its `mods.toml` is the one list of native mods for both.
 - Build against the Horizon commit in `HORIZON_COMMIT`. A mod that uses `craftorio_ui` builds against the same
   commit.
-- `HORIZON_UPSTREAM_COMMIT`: the plain upstream Horizon commit (gitlab.com/horizon-rust/horizon) that the GitHub
+- `HORIZON_UPSTREAM_COMMIT`: the plain upstream Horizon commit (github.com/horizon-rust/horizon) that the GitHub
   releases of the mods with CUI built in are made for (the owner, 2026-12-10). Their `scripts/ci-sources.sh` checks
   that it is the same as theirs. Use no call that only our fork has.
 - `../horizon` is read only: keep it clean. Do not commit, stash or leave files there.
